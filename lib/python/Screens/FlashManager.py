@@ -923,7 +923,7 @@ class FlashImage(Screen, ProtectedScreen):
 			print("[FlashManager] Unable to resume main graphics after ofgwrite!")
 
 	def flashImage(self):
-		if BoxInfo.getItem("model") in ("dm820", "dm7080") and not hasattr(self, "dreamKernelA"):
+		if BoxInfo.getItem("model") == "dm7435" and not hasattr(self, "dreamKernelA"):
 			def featuresDone(data, retVal, extraArgs):
 				self.dreamKernelA = retVal == 0 and "dream-kernel-a" in data.split()
 				self.containerOFGWrite = None
@@ -981,7 +981,7 @@ class FlashImage(Screen, ProtectedScreen):
 				cmdArgs = ["-r%s" % mtdRootFS, "-k%s" % mtdKernel]
 			elif BoxInfo.getItem("DreamOneTwo") and BoxInfo.getItem("HasGPT"):  # Temp solution ofgwrite auto detection not ready.
 				cmdArgs = ["-r%s" % mtdRootFS, "-a"]
-			elif BoxInfo.getItem("model") in ("dm820", "dm7080"):
+			elif BoxInfo.getItem("model") == "dm7435":
 				if rootSubDir is None:
 					cmdArgs = ["-r"] if self.dreamKernelA else ["-rmmcblk0p1"]
 				else:
@@ -997,7 +997,7 @@ class FlashImage(Screen, ProtectedScreen):
 					cmdArgs = ["-r%s" % mtdRootFS, "-c%s" % currentSlot, "-m%s" % self.slotCode]
 				else:
 					cmdArgs = ["-r%s" % mtdRootFS, "-k%s" % mtdKernel, "-m0"] if (rootSubDir) is None else ["-r", "-k", "-m%s" % self.slotCode]
-			elif BoxInfo.getItem("model") in ("dm800se", "dm500hd"):  # Temp solution ofgwrite auto detection not ready.
+			elif BoxInfo.getItem("model") == "dm7405nand":  # Temp solution ofgwrite auto detection not ready.
 				cmdArgs = ["-r%s" % mtdRootFS, "-f"]
 			elif mtdKernel == mtdRootFS:  # Receiver with kernel and rootfs on one partition.
 				cmdArgs = ["-r"]

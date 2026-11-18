@@ -141,9 +141,9 @@ class BoxInformation:  # To maintain data integrity class variables should not b
 		model = self.getItem("model")
 		if model in ("hzero", "h8", "sfx6008", "sfx6018"):
 			result = 1200
-		elif model in ("dreamone", "dreamtwo", "dreamseven"):
+		elif model in ("dms922x", "dreamseven"):
 			result = 1800
-		elif model in ("vuduo4k",):
+		elif model == "vu7376duo":
 			result = 2100
 		return result
 
@@ -390,7 +390,7 @@ DISPLAYMODEL = BoxInfo.getItem("displaymodel")
 DISPLAYBRAND = BoxInfo.getItem("displaybrand")
 MACHINEBUILD = BoxInfo.getItem("machinebuild")
 
-BoxInfo.setItem("DreamOneTwo", MODEL in {"dreamone", "dreamtwo"})
+BoxInfo.setItem("DreamOneTwo", MODEL in ("dms922x"))
 
 
 # Parse the boot commandline.
@@ -453,15 +453,15 @@ def getKernelVersion():  # Version of the package of the running kernel, with it
 
 
 def getChipSetString():
-	if MODEL in ("dm7080", "dm820"):
+	if MODEL == "dm7435":
 		chipset = "7435"
 	elif MODEL in ("dm520", "dm525"):
 		chipset = "73625"
-	elif MODEL in ("dm900", "dm920", "et13000"):
+	elif MODEL in ("dm7252s", "et13000"):
 		chipset = "7252S"
 	elif MODEL in ("hd51", "vs1500", "h7", "h17"):
 		chipset = "7251S"
-	elif BoxInfo.getItem("DreamOneTwo"):
+	elif MODEL == "dms922x":
 		chipset = "S922X"
 	else:
 		chipset = fileReadLine("/proc/stb/info/chipset", default=_("Undefined"), source=MODULE_NAME)
@@ -648,7 +648,7 @@ BoxInfo.setItem("HasMMC", "root" in cmdline and cmdline["root"].startswith("/dev
 BoxInfo.setItem("HasTranscoding", pathExists("/proc/stb/encoder/0") or fileCheck("/dev/bcm_enc0"))
 BoxInfo.setItem("HasH265Encoder", fileHas("/proc/stb/encoder/0/vcodec_choices", "h265"))
 BoxInfo.setItem("CanNotDoSimultaneousTranscodeAndPIP", MODEL in ("vusolo4k", "gbquad4k", "gbue4k"))
-BoxInfo.setItem("canRecovery", MODEL in ("hd51", "vs1500", "h7", "8100s") and ("disk.img", "mmcblk0p1") or MODEL in ("xc7439", "osmio4k", "osmio4kplus", "osmini4k") and ("emmc.img", "mmcblk1p1") or MODEL in ("gbmv200", "sf8008", "sf8008m", "sx988", "ip8", "ustym4kpro", "ustym4kottpremium", "ustym4ks2ottx", "beyonwizv2", "viper4k", "og2ott4k", "og2s4k", "sx88v2", "sx888") and ("usb_update.bin", "none"))
+BoxInfo.setItem("canRecovery", MODEL in ("hd51", "vs1500", "h7", "8100s") and ("disk.img", "mmcblk0p1") or MODEL in ("xc7439", "ed72604") and ("emmc.img", "mmcblk1p1") or MODEL in ("gbmv200", "ocmv200", "sx988", "ip8", "ustym4kpro", "ustym4kottpremium", "ustym4ks2ottx", "beyonwizv2", "viper4k", "og2ott4k", "og2s4k", "sx88v2", "sx888") and ("usb_update.bin", "none"))
 BoxInfo.setItem("HasFrontDisplayPicon", MODEL in ("et8500", "vusolo4k", "vuuno4kse", "vuduo4k", "vuduo4kse", "vuultimo4k", "gbquad4k", "gbue4k"))
 BoxInfo.setItem("Has24hz", fileCheck("/proc/stb/video/videomode_24hz"))
 BoxInfo.setItem("Has2160p", fileHas("/proc/stb/video/videomode_preferred", "2160p50"))
@@ -704,8 +704,8 @@ BoxInfo.setItem("FrontpanelLEDBlinkControl", fileExists("/proc/stb/fp/led_blink"
 BoxInfo.setItem("FrontpanelLEDBrightnessControl", fileExists("/proc/stb/fp/led_brightness"))
 BoxInfo.setItem("FrontpanelLEDColorControl", fileExists("/proc/stb/fp/led_color"))
 BoxInfo.setItem("FrontpanelLEDFadeControl", fileExists("/proc/stb/fp/led_fade"))
-BoxInfo.setItem("DisplaySetup", MODEL not in ("dreamone",))
-BoxInfo.setItem("DM9X0", MODEL in ("dm900", "dm920"))
+BoxInfo.setItem("DisplaySetup", MACHINEBUILD != "dreamone")
+BoxInfo.setItem("DM9X0", MODEL == "dm7252s")
 
 # Dont't sort.
 BoxInfo.setItem("ConfigDisplay", BoxInfo.getItem("FrontpanelDisplay") and DISPLAYTYPE not in ("7segment",))
