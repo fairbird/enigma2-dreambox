@@ -8,7 +8,7 @@ from os.path import dirname, exists, isdir, isfile, join as pathjoin, normpath, 
 from Components.Harddisk import harddiskmanager
 from Components.International import international
 from Components.Console import Console
-from Components.config import ConfigSubsection, ConfigDirectory, ConfigYesNo, config, ConfigSelection, ConfigText, ConfigNumber, ConfigSet, ConfigLocations, ConfigSelectionNumber, ConfigSelectionInteger, ConfigClock, ConfigSlider, ConfigEnableDisable, ConfigSubDict, ConfigDictionarySet, ConfigIP, ConfigInteger, ConfigPassword, ConfigSequence, NoSave, ConfigBoolean, configfile
+from Components.config import ConfigSubsection, ConfigDirectory, ConfigYesNo, config, ConfigSelection, ConfigText, ConfigNumber, ConfigSet, ConfigLocations, ConfigSelectionNumber, ConfigSelectionInteger, ConfigClock, ConfigSlider, ConfigEnableDisable, ConfigFloat, ConfigSubDict, ConfigDictionarySet, ConfigIP, ConfigInteger, ConfigPassword, ConfigSequence, ConfigService, NoSave, ConfigBoolean, configfile
 from Tools.Directories import SCOPE_HDD, SCOPE_PLUGINS, SCOPE_TIMESHIFT, defaultRecordingLocation, fileContains, resolveFilename, fileHas, fileReadXML, fileWriteLine, fileWriteLines, SCOPE_SKIN
 from enigma import eAVControl, setTunerTypePriorityOrder, setPreferredTuner, setSpinnerColor, setSpinnerOnOff, setEnableTtCachingOnOff, eActionMap, eEnv, eDVBDB, Misc_Options, eBackgroundFileEraser, eServiceEvent, eSettings, eSubtitleSettings, eDVBLocalTimeHandler, eEPGCache
 from Components.About import GetIPsFromNetworkInterfaces
@@ -1756,6 +1756,7 @@ def InitUsageConfig():
 	config.mediaplayer.alternateUserAgent = ConfigText(default="")
 
 	config.softcsa = ConfigSubsection()
+	config.softcsa.enabled = ConfigEnableDisable(default=True)
 	config.softcsa.decoderRelease = ConfigSelection(default=2, choices=[
 			(0, _("Quick")),
 			(1, _("Normal")),
