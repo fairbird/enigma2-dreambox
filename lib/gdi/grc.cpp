@@ -179,12 +179,14 @@ void *gRC::thread()
 #endif
 		if (rp != wp)
 		{
-			/* make sure the spinner is not displayed when something is painted */
-			disableSpinner();
-
 			gOpcode o(queue[rp++]);
 			if (rp == MAXSIZE)
 				rp = 0;
+
+			if (o.opcode != gOpcode::shutdown) {
+				/* make sure the spinner is not displayed when something is painted */
+				disableSpinner();
+			}
 #ifndef SYNC_PAINT
 			pthread_mutex_unlock(&mutex);
 #endif

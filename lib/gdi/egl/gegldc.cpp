@@ -95,8 +95,6 @@ bool gEGLDC::tryInitEGLSurface(int version, bool pixmap_mode)
 		: 1;
 
 	auto cleanup = [this]() {
-		eglMakeCurrent(m_egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-
 		for (int i = 0; i < MAX_EGL_SURFACES; ++i) {
 			if (m_egl_surfaces[i] != EGL_NO_SURFACE) {
 				eglDestroySurface(m_egl_display, m_egl_surfaces[i]);
@@ -1970,6 +1968,7 @@ void gEGLDC::cleanupEGL() {
 		// libvc5dream's default window surface aborts the process when it is destroyed or the display is
 		// terminated; the process is exiting anyway, so leave it to the OS in window mode
 		if (m_pixmap_surface) {
+			eglMakeCurrent(m_egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
 			if (m_egl_context != EGL_NO_CONTEXT) {
 				eglDestroyContext(m_egl_display, m_egl_context);
 			}
@@ -2703,11 +2702,15 @@ void gEGLDC::flip() {
 				0.0f, fh, 0.0f, 0.0f,
 				fw, fh, 1.0f, 0.0f
 			};
-			if (!m_pixmap_surface)
+			if (!m_pixmap_surface) {
 				m_texture_shader.setSwapRB(true);
+				m_texture_shader.setUnpremultiply(true);
+			}
 			m_texture_shader.drawBatch(fbo_quad, 6, m_fbo_texture, 1.0f);
-			if (!m_pixmap_surface)
+			if (!m_pixmap_surface) {
+				m_texture_shader.setUnpremultiply(false);
 				m_texture_shader.setSwapRB(false);
+			}
 			glEnable(GL_BLEND);
 			glEnable(GL_SCISSOR_TEST);
 			glViewport(0, 0, m_fbo_width, m_fbo_height);
