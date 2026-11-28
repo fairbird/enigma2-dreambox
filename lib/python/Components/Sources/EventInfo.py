@@ -144,6 +144,7 @@ class EventInfo(PerServiceBase, Source):
 			{
 				iPlayableService.evStart: self.gotEvent,
 				iPlayableService.evUpdatedInfo: self.gotEvent,
+				iPlayableService.evUpdateTags: self.gotEvent,
 				iPlayableService.evUpdatedEventInfo: self.gotEvent,
 				iPlayableService.evUser + 15: self.gotEvent,
 				iPlayableService.evEnd: self.gotEvent

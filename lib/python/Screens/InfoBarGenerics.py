@@ -466,6 +466,7 @@ class InfoBarShowHide(InfoBarScreenSaver):
 		self.__event_tracker = ServiceEventTracker(screen=self, eventmap={
 			iPlayableService.evStart: self.serviceStarted,
 			iPlayableService.evUpdatedEventInfo: self.updateEPGDescription,
+			iPlayableService.evUpdateTags: self.updateEPGDescription
 		})
 
 		InfoBarScreenSaver.__init__(self)

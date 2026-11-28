@@ -1016,6 +1016,8 @@ public:
 
 		evFccFailed,
 
+		evUpdateTags,
+		evUpdateIDv3Cover,
 		evGstreamerStart,
 
 		evStreamError, /* recoverable failure of the primary HTTP source, not normal EOF */
