@@ -1964,21 +1964,22 @@ void gEGLDC::cleanupEGL() {
 		m_texture_shader.destroy();
 		m_text_shader.destroy();
 
+		glFinish();
 		eglMakeCurrent(m_egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-		// libvc5dream's default window surface aborts the process when it is destroyed or the display is
-		// terminated; the process is exiting anyway, so leave it to the OS in window mode
+		if (m_egl_context != EGL_NO_CONTEXT) {
+			eglDestroyContext(m_egl_display, m_egl_context);
+		}
+		// libvc5dream's default window surface aborts the process when it is destroyed;
+		// in window mode only release the context and the display, not the surface itself
 		if (m_pixmap_surface) {
-			eglMakeCurrent(m_egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-			if (m_egl_context != EGL_NO_CONTEXT) {
-				eglDestroyContext(m_egl_display, m_egl_context);
-			}
 			for (int i = 0; i < MAX_EGL_SURFACES; ++i) {
 				if (m_egl_surfaces[i] != EGL_NO_SURFACE) {
 					eglDestroySurface(m_egl_display, m_egl_surfaces[i]);
 				}
 			}
-			eglTerminate(m_egl_display);
 		}
+		eglTerminate(m_egl_display);
+		eglReleaseThread();
 	}
 	m_egl_display = EGL_NO_DISPLAY;
 	for (int i = 0; i < MAX_EGL_SURFACES; ++i)
