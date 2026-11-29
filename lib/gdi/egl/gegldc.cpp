@@ -593,6 +593,7 @@ void gEGLDC::executeFill(const gOpcode* op) {
 	float g = m_foreground_color_rgb.g / 255.0f;
 	float b = m_foreground_color_rgb.b / 255.0f;
 	float a = 1.0f - (m_foreground_color_rgb.a / 255.0f);
+	if (!m_pixmap_surface) { r *= a; g *= a; b *= a; }
 
 	eRect area = op->parm.fill->area;
 	area.moveBy(m_current_offset);
@@ -625,6 +626,7 @@ void gEGLDC::executeFillRegion(const gOpcode* op) {
 	float g = m_foreground_color_rgb.g / 255.0f;
 	float b = m_foreground_color_rgb.b / 255.0f;
 	float a = 1.0f - (m_foreground_color_rgb.a / 255.0f);
+	if (!m_pixmap_surface) { r *= a; g *= a; b *= a; }
 
 	gRegion region = op->parm.fillRegion->region;
 	region.moveBy(m_current_offset);
@@ -682,6 +684,7 @@ void gEGLDC::executeRectangle(const gOpcode* op) {
 		float g = m_background_color_rgb.g / 255.0f;
 		float b = m_background_color_rgb.b / 255.0f;
 		float a = 1.0f - (m_background_color_rgb.a / 255.0f);
+		if (!m_pixmap_surface && !op->parm.rectangle->useNew) { r *= a; g *= a; b *= a; }
 
 		if (op->parm.rectangle->useNew) {
 			setAlphaBlendMode(true);
@@ -716,6 +719,7 @@ void gEGLDC::executeClear(const gOpcode* op) {
 	float g = m_background_color_rgb.g / 255.0f;
 	float b = m_background_color_rgb.b / 255.0f;
 	float a = 1.0f - (m_background_color_rgb.a / 255.0f);
+	if (!m_pixmap_surface) { r *= a; g *= a; b *= a; }
 
 	// A widget that hides/repaints submits a gOpcode::clear for its own
 	// area, but NOT necessarily a new gOpcode::renderText if it no longer
