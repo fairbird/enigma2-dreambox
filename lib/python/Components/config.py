@@ -509,6 +509,7 @@ class ConfigAction(ConfigElement):
 
 class ConfigService(ConfigElement):
 	"""Store a service reference, but display its name and select it with OK."""
+
 	def __init__(self, default=""):
 		ConfigElement.__init__(self)
 		self.default = default
