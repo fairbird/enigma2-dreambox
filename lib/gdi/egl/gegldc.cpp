@@ -79,6 +79,13 @@ bool gEGLDC::tryInitEGLSurface(int version, bool pixmap_mode)
 		return false;
 	}
 
+	EGLint red_bits = 0, green_bits = 0, blue_bits = 0, alpha_bits = 0;
+	eglGetConfigAttrib(m_egl_display, m_egl_config, EGL_RED_SIZE, &red_bits);
+	eglGetConfigAttrib(m_egl_display, m_egl_config, EGL_GREEN_SIZE, &green_bits);
+	eglGetConfigAttrib(m_egl_display, m_egl_config, EGL_BLUE_SIZE, &blue_bits);
+	eglGetConfigAttrib(m_egl_display, m_egl_config, EGL_ALPHA_SIZE, &alpha_bits);
+	eDebug("[gEGLDC] EGL config RGBA=%d/%d/%d/%d", red_bits, green_bits, blue_bits, alpha_bits);
+
 	const EGLint context_attribs[] = {EGL_CONTEXT_CLIENT_VERSION, version, EGL_NONE};
 
 	m_egl_context = eglCreateContext(m_egl_display, m_egl_config, EGL_NO_CONTEXT, context_attribs);
@@ -152,6 +159,10 @@ bool gEGLDC::tryInitEGLSurface(int version, bool pixmap_mode)
 		cleanup();
 		return false;
 	}
+
+	GLint framebuffer_alpha_bits = 0;
+	glGetIntegerv(GL_ALPHA_BITS, &framebuffer_alpha_bits);
+	eDebug("[gEGLDC] Default framebuffer alpha bits=%d", framebuffer_alpha_bits);
 
 	return true;
 }
@@ -574,6 +585,15 @@ void gEGLDC::setAlphaBlendMode(bool trueAlphaBlend) {
 	static bool s_blend_logged[2] = {false, false};
 	if (!s_blend_logged[trueAlphaBlend ? 1 : 0]) {
 		s_blend_logged[trueAlphaBlend ? 1 : 0] = true;
+		GLint src_rgb = 0, dst_rgb = 0, src_a = 0, dst_a = 0;
+		glGetIntegerv(GL_BLEND_SRC_RGB, &src_rgb);
+		glGetIntegerv(GL_BLEND_DST_RGB, &dst_rgb);
+		glGetIntegerv(GL_BLEND_SRC_ALPHA, &src_a);
+		glGetIntegerv(GL_BLEND_DST_ALPHA, &dst_a);
+		eDebug("[gEGLDC] blend mode true=%d RGB=%x/%x Alpha=%x/%x", (int)trueAlphaBlend, (unsigned)src_rgb, (unsigned)dst_rgb, (unsigned)src_a, (unsigned)dst_a);
+	}
+	if (!s_blend_logged[trueAlphaBlend ? 1 : 0]) {
+		s_blend_logged[trueAlphaBlend ? 1 : 0] = true;
 		GLint src_a = 0, dst_a = 0;
 		glGetIntegerv(GL_BLEND_SRC_ALPHA, &src_a);
 		glGetIntegerv(GL_BLEND_DST_ALPHA, &dst_a);
@@ -863,6 +883,35 @@ void gEGLDC::executeBlit(const gOpcode* opcode) {
 
 	if (!op->pixmap)
 		return;
+
+	if ((op->flags & gPixmap::blitAlphaBlend) && op->pixmap->surface) {
+		static int s_alpha_blit_debug = 0;
+		if (s_alpha_blit_debug++ < 10) {
+			const gUnmanagedSurface *surface = op->pixmap->surface;
+			eSize size = op->pixmap->size();
+			int min_alpha = 256, max_alpha = -1;
+
+			if (surface->bpp == 32) {
+				const uint8_t *base = (const uint8_t *)surface->data;
+				for (int y = 0; y < size.height(); ++y) {
+					const gRGB *row = (const gRGB *)(base + y * surface->stride);
+					for (int x = 0; x < size.width(); ++x) {
+						min_alpha = std::min(min_alpha, (int)row[x].a);
+						max_alpha = std::max(max_alpha, (int)row[x].a);
+					}
+				}
+			} else if (surface->bpp == 8 && surface->clut.data) {
+				for (int i = 0; i < surface->clut.colors; ++i) {
+					int alpha = 255 - surface->clut.data[i].a;
+					min_alpha = std::min(min_alpha, alpha);
+					max_alpha = std::max(max_alpha, alpha);
+				}
+			}
+
+			eDebug("[gEGLDC] Alpha pixmap flags=0x%x bpp=%d size=%dx%d alpha=%d..%d",
+				op->flags, surface->bpp, size.width(), size.height(), min_alpha, max_alpha);
+		}
+	}
 
 	// Reclaim any textures already queued for deletion (their source
 	// gPixmap died - e.g. Python replaced a grid/list entry's pixmap
