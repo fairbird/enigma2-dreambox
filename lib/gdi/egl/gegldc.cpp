@@ -580,7 +580,7 @@ void gEGLDC::setAlphaBlendMode(bool trueAlphaBlend) {
 	if (trueAlphaBlend)
 		glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 	else
-		glBlendFuncSeparate(GL_ONE, GL_ZERO, GL_ONE, GL_ZERO);
+		glBlendFuncSeparate(m_pixmap_surface ? GL_ONE : GL_SRC_ALPHA, GL_ZERO, GL_ONE, GL_ZERO);
 
 	static bool s_blend_logged[2] = {false, false};
 	if (!s_blend_logged[trueAlphaBlend ? 1 : 0]) {
@@ -1059,6 +1059,9 @@ void gEGLDC::executeBlit(const gOpcode* opcode) {
 		if (enable_blend) {
 			setAlphaBlendMode(true_alpha_blend);
 			glEnable(GL_BLEND);
+		} else if (!m_pixmap_surface) {
+			setAlphaBlendMode(false);
+			glEnable(GL_BLEND);
 		} else
 			glDisable(GL_BLEND);
 		for (unsigned int i = 0; i < clip.rects.size(); ++i) {
@@ -1110,6 +1113,9 @@ void gEGLDC::flushBlitBatch() {
 
 	if (m_blit_batch_blend) {
 		setAlphaBlendMode(m_blit_batch_true_alpha);
+		glEnable(GL_BLEND);
+	} else if (!m_pixmap_surface) {
+		setAlphaBlendMode(false);
 		glEnable(GL_BLEND);
 	} else
 		glDisable(GL_BLEND);
