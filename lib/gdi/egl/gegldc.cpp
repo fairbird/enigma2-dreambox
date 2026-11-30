@@ -823,6 +823,7 @@ void gEGLDC::executeLine(const gOpcode* op) {
 	float g = m_foreground_color_rgb.g / 255.0f;
 	float b = m_foreground_color_rgb.b / 255.0f;
 	float a = 1.0f - (m_foreground_color_rgb.a / 255.0f);
+	if (!m_pixmap_surface) { r *= a; g *= a; b *= a; }
 
 	if (m_current_clip.rects.empty())
 		return;
