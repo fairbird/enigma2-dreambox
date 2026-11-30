@@ -340,6 +340,8 @@ class SecConfigure:
 						lnbSat[lnb].append(user_sat[0])
 
 		for x in self.NimManager.satList:
+			if x[0] not in advanced.sat:  # Satellite list was reloaded, new satellites are not configured until restart.
+				continue
 			lnb = int(config.Nims[slotid].advanced.sat[x[0]].lnb.value)
 			if lnb != 0:
 				print("[SecConfigure] add", x[0], "to", lnb)
@@ -901,6 +903,10 @@ class NimManager:
 			return orbpos + 1800
 
 	def readTransponders(self):
+		self.satList.clear()
+		self.cablesList.clear()
+		self.terrestrialsList.clear()
+		self.atscList.clear()
 		self.satellites = {}
 		self.transponders = {}
 		self.transponderscable = {}
