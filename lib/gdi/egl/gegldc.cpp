@@ -460,7 +460,7 @@ static void e2eglCaptureThread() {
 	close(lfd);
 }
 
-static void e2eglCaptureFrame(GLuint fbo, int w, int h) {
+static void e2eglCaptureFrame(GLuint fbo, int w, int h, bool unpremultiply) {
 	std::vector<uint8_t> raw((size_t)w * h * 4);
 	std::vector<uint8_t> out((size_t)w * h * 4);
 	glBindFramebuffer(GL_FRAMEBUFFER, fbo);
@@ -471,6 +471,18 @@ static void e2eglCaptureFrame(GLuint fbo, int w, int h) {
 		uint8_t *dst = out.data() + (size_t)y * w * 4;
 		// the FBO already holds BGRA byte order (see gtexture_manager.cpp), so no channel swap here
 		memcpy(dst, src, (size_t)w * 4);
+		if (unpremultiply) {
+			for (int x = 0; x < w; ++x) {
+				uint8_t *p = dst + (size_t)x * 4;
+				const unsigned a = p[3];
+				if (a > 0 && a < 255) {
+					for (int c = 0; c < 3; ++c) {
+						const unsigned v = (p[c] * 255u + a / 2) / a;
+						p[c] = v > 255u ? 255u : (uint8_t)v;
+					}
+				}
+			}
+		}
 	}
 	std::lock_guard<std::mutex> lk(s_cap_mx);
 	s_cap_buf.swap(out);
@@ -2732,7 +2744,7 @@ void gEGLDC::flip() {
 		eDebug("[gEGLDC] trace flip begin fbo=%u es3=%d pixmap=%d", (unsigned)m_fbo, (int)gles::isGLES3(), (int)m_pixmap_surface);
 	}
 	if (m_fbo && s_cap_req.load())
-		e2eglCaptureFrame(m_fbo, m_fbo_width, m_fbo_height);
+		e2eglCaptureFrame(m_fbo, m_fbo_width, m_fbo_height, !m_pixmap_surface);
 	if (isInitialized() && m_egl_display != EGL_NO_DISPLAY && m_egl_surfaces[m_render_page] != EGL_NO_SURFACE) {
 #ifdef HAVE_GLES3
 		if (m_fbo && gles::isGLES3()) {
