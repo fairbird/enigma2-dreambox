@@ -340,7 +340,7 @@ class SecConfigure:
 						lnbSat[lnb].append(user_sat[0])
 
 		for x in self.NimManager.satList:
-			if x[0] not in advanced.sat:  # Satellite list was reloaded, new satellites are not configured until restart.
+			if x[0] not in config.Nims[slotid].advanced.sat:  # Satellite list was reloaded, new satellites are not configured until restart.
 				continue
 			lnb = int(config.Nims[slotid].advanced.sat[x[0]].lnb.value)
 			if lnb != 0:
