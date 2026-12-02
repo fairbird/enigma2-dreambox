@@ -2172,13 +2172,13 @@ class ChannelSelectionBase(Screen):
 		if config.usage.oldstyle_channel_select_controls.value:
 			self.changeBouquet(-1)
 		else:
-			self.servicelist.instance.moveSelection(self.servicelist.instance.pageUp)
+			self.servicelist.goLeft()
 
 	def keyRight(self):
 		if config.usage.oldstyle_channel_select_controls.value:
 			self.changeBouquet(+1)
 		else:
-			self.servicelist.instance.moveSelection(self.servicelist.instance.pageDown)
+			self.servicelist.goRight()
 
 	def keyRecord(self):
 		ref = self.getCurrentSelection()
