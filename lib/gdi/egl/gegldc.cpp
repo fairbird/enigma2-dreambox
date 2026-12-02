@@ -723,7 +723,7 @@ void gEGLDC::executeRectangle(const gOpcode* op) {
 		// alphaBlend" (see setAlphaBlendMode()'s comment) - it's literally
 		// what gets passed as m_alphaBlend at every drawRectangle() call
 		// site in lib/gui/ewidget.cpp.
-		setAlphaBlendMode(!gles::isGLES3() && !m_gradient_colors.empty() ? m_gradient_alphablend > 0 : op->parm.rectangle->useNew);
+		setAlphaBlendMode(!gles::isGLES3() && !m_gradient_colors.empty() && m_gradient_orientation != 0 ? m_gradient_alphablend > 0 : op->parm.rectangle->useNew);
 		eDebug("[gEGLDC] rounded rect radius=%d useNew=%d GL_BLEND=%d", m_radius, (int)op->parm.rectangle->useNew, (int)glIsEnabled(GL_BLEND));
 		for (unsigned int i = 0; i < m_current_clip.rects.size(); ++i) {
 			setGlScissor(m_current_clip.rects[i]);
@@ -922,8 +922,6 @@ void gEGLDC::executeBlit(const gOpcode* opcode) {
 	if (!op->pixmap)
 		return;
 
-	const bool pixmap_is_transparent = op->pixmap->surface && op->pixmap->surface->transparent;
-
 	if ((op->flags & gPixmap::blitAlphaBlend) && op->pixmap->surface) {
 		static int s_alpha_blit_debug = 0;
 		if (s_alpha_blit_debug++ < 10) {
@@ -1096,7 +1094,7 @@ void gEGLDC::executeBlit(const gOpcode* opcode) {
 	// ignores whatever the source's alpha channel happens to contain, so
 	// blend must stay data-independent rather than being left always-on
 	// like scissor.
-	bool enable_blend = (pixmap_is_transparent && (op->flags & (gPixmap::blitAlphaBlend | gPixmap::blitAlphaTest))) || (m_radius > 0);
+	bool enable_blend = (op->flags & (gPixmap::blitAlphaBlend | gPixmap::blitAlphaTest)) || (m_radius > 0);
 
 	// See setAlphaBlendMode()'s comment. A blit's own blitAlphaBlend/
 	// blitAlphaTest flag means the source pixmap's alpha is genuine
@@ -1107,7 +1105,7 @@ void gEGLDC::executeBlit(const gOpcode* opcode) {
 	// translucent content in that same sense, so it gets the other formula
 	// - harmless for its opaque interior (src.a=1 either way) and only
 	// matters for the 1px rounded-corner AA fringe.
-	bool true_alpha_blend = pixmap_is_transparent && (op->flags & (gPixmap::blitAlphaBlend | gPixmap::blitAlphaTest));
+	bool true_alpha_blend = (op->flags & (gPixmap::blitAlphaBlend | gPixmap::blitAlphaTest)) != 0;
 
 	bool filter_linear = scaled_blit;
 
