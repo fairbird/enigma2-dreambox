@@ -922,6 +922,8 @@ void gEGLDC::executeBlit(const gOpcode* opcode) {
 	if (!op->pixmap)
 		return;
 
+	const bool pixmap_is_transparent = op->pixmap->surface && op->pixmap->surface->transparent;
+
 	if ((op->flags & gPixmap::blitAlphaBlend) && op->pixmap->surface) {
 		static int s_alpha_blit_debug = 0;
 		if (s_alpha_blit_debug++ < 10) {
@@ -1094,7 +1096,7 @@ void gEGLDC::executeBlit(const gOpcode* opcode) {
 	// ignores whatever the source's alpha channel happens to contain, so
 	// blend must stay data-independent rather than being left always-on
 	// like scissor.
-	bool enable_blend = (op->flags & (gPixmap::blitAlphaBlend | gPixmap::blitAlphaTest)) || (m_radius > 0);
+	bool enable_blend = (pixmap_is_transparent && (op->flags & (gPixmap::blitAlphaBlend | gPixmap::blitAlphaTest))) || (m_radius > 0);
 
 	// See setAlphaBlendMode()'s comment. A blit's own blitAlphaBlend/
 	// blitAlphaTest flag means the source pixmap's alpha is genuine
@@ -1105,7 +1107,7 @@ void gEGLDC::executeBlit(const gOpcode* opcode) {
 	// translucent content in that same sense, so it gets the other formula
 	// - harmless for its opaque interior (src.a=1 either way) and only
 	// matters for the 1px rounded-corner AA fringe.
-	bool true_alpha_blend = (op->flags & (gPixmap::blitAlphaBlend | gPixmap::blitAlphaTest)) != 0;
+	bool true_alpha_blend = pixmap_is_transparent && (op->flags & (gPixmap::blitAlphaBlend | gPixmap::blitAlphaTest));
 
 	bool filter_linear = scaled_blit;
 
