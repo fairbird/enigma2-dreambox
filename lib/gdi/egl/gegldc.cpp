@@ -723,7 +723,9 @@ void gEGLDC::executeRectangle(const gOpcode* op) {
 		// alphaBlend" (see setAlphaBlendMode()'s comment) - it's literally
 		// what gets passed as m_alphaBlend at every drawRectangle() call
 		// site in lib/gui/ewidget.cpp.
-		setAlphaBlendMode(!gles::isGLES3() && !m_gradient_colors.empty() && m_gradient_orientation != 0 ? m_gradient_alphablend > 0 : op->parm.rectangle->useNew);
+		const bool rect_blend = !gles::isGLES3() && !m_gradient_colors.empty() && m_gradient_orientation != 0 ? m_gradient_alphablend > 0 : op->parm.rectangle->useNew;
+		setAlphaBlendMode(rect_blend);
+		m_advanced_shader.setHardEdge(!rect_blend);
 		eDebug("[gEGLDC] rounded rect radius=%d useNew=%d GL_BLEND=%d", m_radius, (int)op->parm.rectangle->useNew, (int)glIsEnabled(GL_BLEND));
 		for (unsigned int i = 0; i < m_current_clip.rects.size(); ++i) {
 			setGlScissor(m_current_clip.rects[i]);

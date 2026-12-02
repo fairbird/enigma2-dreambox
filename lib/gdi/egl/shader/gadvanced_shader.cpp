@@ -40,6 +40,7 @@ static const char* fragment_shader_es3 = R"(#version 300 es
     uniform int u_gradient_orientation;
     uniform int u_alphablend;
     uniform float u_gradient_full_size;
+    uniform float u_hard_edge;
 
     float udRoundBox(vec2 p, vec2 b, float r) {
         vec2 d = abs(p) - b + vec2(r);
@@ -67,6 +68,7 @@ static const char* fragment_shader_es3 = R"(#version 300 es
             // is, so fading coverage to 0 across that last pixel replaces a
             // jagged binary edge with a soft one at the same per-pixel cost.
             coverage = clamp(0.5 - dist, 0.0, 1.0);
+            if (u_hard_edge > 0.5) coverage = coverage >= 0.5 ? 1.0 : 0.0;
             if (coverage <= 0.0) discard;
         }
 
@@ -361,6 +363,7 @@ bool gAdvancedShader::init() {
 	m_num_stops_location = glGetUniformLocation(m_program_id, "u_num_stops");
 	m_gradient_orientation_location = glGetUniformLocation(m_program_id, "u_gradient_orientation");
 	m_gradient_full_size_location = glGetUniformLocation(m_program_id, "u_gradient_full_size");
+	m_hard_edge_location = glGetUniformLocation(m_program_id, "u_hard_edge");
 
 	// ES2-only per-corner radius locations
 	if (!gles::isGLES3()) {
@@ -424,6 +427,12 @@ void gAdvancedShader::setResolution(float width, float height) {
 	bind();
 	float ortho[16] = {2.0f / width, 0.0f, 0.0f, 0.0f, 0.0f, -2.0f / height, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f, -1.0f, 1.0f, 0.0f, 1.0f};
 	glUniformMatrix4fv(m_projection_location, 1, GL_FALSE, ortho);
+}
+
+void gAdvancedShader::setHardEdge(bool hard) {
+	bind();
+	if (m_hard_edge_location >= 0)
+		glUniform1f(m_hard_edge_location, hard ? 1.0f : 0.0f);
 }
 
 void gAdvancedShader::drawAdvancedRect(float x, float y, float width, float height, int radius, uint8_t edges, const std::vector<gRGB>& gradient_colors, uint8_t orientation, bool alphablend, float alpha,
