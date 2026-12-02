@@ -748,6 +748,11 @@ void gEGLDC::executeClear(const gOpcode* op) {
 	flushBlitBatch();
 	flushTextBatch();
 
+	if ((s_dbg_mask & 8) && !m_current_clip.rects.empty())
+		eDebug("[gEGLDC] dbg clear rect=%d,%d %dx%d argb=%u,%u,%u,%u", m_current_clip.rects[0].x(), m_current_clip.rects[0].y(),
+			m_current_clip.rects[0].width(), m_current_clip.rects[0].height(), (unsigned)m_background_color_rgb.a,
+			(unsigned)m_background_color_rgb.r, (unsigned)m_background_color_rgb.g, (unsigned)m_background_color_rgb.b);
+
 	float r = m_background_color_rgb.r / 255.0f;
 	float g = m_background_color_rgb.g / 255.0f;
 	float b = m_background_color_rgb.b / 255.0f;
@@ -1014,6 +1019,24 @@ void gEGLDC::executeBlit(const gOpcode* opcode) {
 	pos.moveBy(m_current_offset);
 
 	bool scaled_blit = (op->flags & gPixmap::blitScale) != 0 && pos.size() != src_size;
+
+	if (s_dbg_mask & 8) {
+		int min_a = 256, max_a = -1;
+		const gUnmanagedSurface *ds = op->pixmap->surface;
+		if (ds && ds->bpp == 32) {
+			const uint8_t *dbase = (const uint8_t *)ds->data;
+			for (int yy = 0; yy < src_size.height(); yy += 3) {
+				const gRGB *drow = (const gRGB *)(dbase + yy * ds->stride);
+				for (int xx = 0; xx < src_size.width(); xx += 3) {
+					min_a = std::min(min_a, (int)drow[xx].a);
+					max_a = std::max(max_a, (int)drow[xx].a);
+				}
+			}
+		}
+		eDebug("[gEGLDC] dbg blit flags=0x%x src=%dx%d dst=%d,%d %dx%d scaled=%d radius=%d clips=%d alpha=%d..%d",
+			op->flags, src_size.width(), src_size.height(), pos.x(), pos.y(), pos.width(), pos.height(),
+			scaled_blit ? 1 : 0, m_radius, (int)m_current_clip.rects.size(), min_a, max_a);
+	}
 
 	gRegion clip;
 	if (op->clip.valid()) {
