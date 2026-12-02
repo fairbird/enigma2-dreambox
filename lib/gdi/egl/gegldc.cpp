@@ -25,6 +25,25 @@
 #include <lib/gdi/fb.h>
 #include <lib/gdi/font.h>
 
+#include <stdio.h>
+
+static int s_dbg_mask = 0;
+
+static void e2eglDbgRefresh()
+{
+	static int counter = 0;
+	if ((counter++ % 30) != 0)
+		return;
+	int mask = 0;
+	FILE *f = fopen("/tmp/e2egl-dbg", "r");
+	if (f) {
+		if (fscanf(f, "%d", &mask) != 1)
+			mask = 0;
+		fclose(f);
+	}
+	s_dbg_mask = mask;
+}
+
 #ifndef EGL_OPENGL_ES3_BIT_KHR
 #define EGL_OPENGL_ES3_BIT_KHR 0x00000040
 #endif
@@ -1019,6 +1038,24 @@ void gEGLDC::executeBlit(const gOpcode* opcode) {
 	pos.moveBy(m_current_offset);
 
 	bool scaled_blit = (op->flags & gPixmap::blitScale) != 0 && pos.size() != src_size;
+
+	if (s_dbg_mask & 8) {
+		int min_a = 256, max_a = -1;
+		const gUnmanagedSurface *ds = op->pixmap->surface;
+		if (ds && ds->bpp == 32) {
+			const uint8_t *dbase = (const uint8_t *)ds->data;
+			for (int yy = 0; yy < src_size.height(); yy += 3) {
+				const gRGB *drow = (const gRGB *)(dbase + yy * ds->stride);
+				for (int xx = 0; xx < src_size.width(); xx += 3) {
+					min_a = std::min(min_a, (int)drow[xx].a);
+					max_a = std::max(max_a, (int)drow[xx].a);
+				}
+			}
+		}
+		eDebug("[gEGLDC] dbg blit flags=0x%x src=%dx%d dst=%d,%d %dx%d scaled=%d radius=%d clips=%d alpha=%d..%d",
+			op->flags, src_size.width(), src_size.height(), pos.x(), pos.y(), pos.width(), pos.height(),
+			scaled_blit ? 1 : 0, m_radius, (int)m_current_clip.rects.size(), min_a, max_a);
+	}
 
 	if (s_dbg_mask & 8) {
 		int min_a = 256, max_a = -1;
@@ -2761,6 +2798,7 @@ void gEGLDC::fadeDraw() {
 }
 
 void gEGLDC::flip() {
+	e2eglDbgRefresh();
 	static int s_trace_flips = 0;
 	const bool trace_flip = s_trace_flips < 5;
 	if (trace_flip) {
