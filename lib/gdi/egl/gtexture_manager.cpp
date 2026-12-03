@@ -309,8 +309,8 @@ GLuint gTextureManager::getTexture(gPixmap* pixmap) {
 		size_t bytes = (size_t)sf->x * sf->y * ((sf->bpp == 8 && !sf->clut.data) ? 1 : 4);
 		m_texture_bytes[new_texture] = bytes;
 		m_live_texture_bytes += bytes;
-		eDebug("[gTextureManager] +texture id=%u live=%ld ~%.1fMB %dx%d bpp=%d", new_texture, m_live_texture_count, m_live_texture_bytes / 1048576.0,
-			sf->x, sf->y, sf->bpp);
+		//eDebug("[gTextureManager] +texture id=%u live=%ld ~%.1fMB %dx%d bpp=%d", new_texture, m_live_texture_count, m_live_texture_bytes / 1048576.0,
+		//	sf->x, sf->y, sf->bpp);
 	}
 	return new_texture;
 }

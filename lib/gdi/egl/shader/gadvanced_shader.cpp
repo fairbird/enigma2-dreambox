@@ -219,13 +219,19 @@ static const char* fragment_shader_es2 = R"(#version 100
             }
 
             vec4 grad_color = u_gradient_colors[0];
-            for (int i = 0; i < 15; i++) {
-                if (i >= u_num_stops - 1) break;
-                if (t >= u_gradient_stops[i] && t <= u_gradient_stops[i+1]) {
-                    float range = u_gradient_stops[i+1] - u_gradient_stops[i];
-                    float f = (t - u_gradient_stops[i]) / range;
-                    grad_color = mix(u_gradient_colors[i], u_gradient_colors[i+1], f);
-                    break;
+            float prev_stop = u_gradient_stops[0];
+            vec4 prev_color = u_gradient_colors[0];
+            bool found = false;
+            for (int i = 1; i < 16; i++) {
+                if (i < u_num_stops && !found) {
+                    float cur_stop = u_gradient_stops[i];
+                    if (t >= prev_stop && t <= cur_stop) {
+                        float f = (t - prev_stop) / max(cur_stop - prev_stop, 0.0001);
+                        grad_color = mix(prev_color, u_gradient_colors[i], f);
+                        found = true;
+                    }
+                    prev_stop = cur_stop;
+                    prev_color = u_gradient_colors[i];
                 }
             }
 
