@@ -93,7 +93,7 @@ if [ -x "/usr/bin/exteplayer3" -o -x "/usr/bin/showiframe" ]; then
 
 	for DIR in $SEARCHDIRS
 	do
-		if [ -d ${DIR} ] && [ -f ${DIR}/backdrop.mp4 ]; then
+		if [ -d ${DIR} ] && [ -f ${DIR}/bootlogo.mp4 ]; then
 			"/usr/bin/exteplayer3" "${DIR}/bootlogo.mp4"
 			break
 		elif [ -d ${DIR} ] && [ -f ${DIR}/backdrop.mvi ]; then
