@@ -41,6 +41,7 @@ static const char* fragment_shader_es3 = R"(#version 300 es
     uniform int u_alphablend;
     uniform float u_gradient_full_size;
     uniform float u_hard_edge;
+    uniform float u_hole_aa;
 
     float udRoundBox(vec2 p, vec2 b, float r) {
         vec2 d = abs(p) - b + vec2(r);
@@ -125,7 +126,12 @@ static const char* fragment_shader_es3 = R"(#version 300 es
             final_color = mix(u_border_color, final_color, inner_coverage);
         }
 
-        final_color.a *= coverage;
+        if (u_hole_aa > 0.5) {
+            if (u_hole_aa > 1.5) final_color.rgb *= final_color.a;
+            final_color.a = coverage;
+        } else {
+            final_color.a *= coverage;
+        }
 
         // See gshader.cpp's fragment shader for why this swap is here -
         // same render-target-vs-scanout channel-order mismatch applies to
@@ -370,6 +376,7 @@ bool gAdvancedShader::init() {
 	m_gradient_orientation_location = glGetUniformLocation(m_program_id, "u_gradient_orientation");
 	m_gradient_full_size_location = glGetUniformLocation(m_program_id, "u_gradient_full_size");
 	m_hard_edge_location = glGetUniformLocation(m_program_id, "u_hard_edge");
+	m_hole_aa_location = glGetUniformLocation(m_program_id, "u_hole_aa");
 
 	// ES2-only per-corner radius locations
 	if (!gles::isGLES3()) {
@@ -439,6 +446,12 @@ void gAdvancedShader::setHardEdge(bool hard) {
 	bind();
 	if (m_hard_edge_location >= 0)
 		glUniform1f(m_hard_edge_location, hard ? 1.0f : 0.0f);
+}
+
+void gAdvancedShader::setHoleAA(int mode) {
+	bind();
+	if (m_hole_aa_location >= 0)
+		glUniform1f(m_hole_aa_location, (float)mode);
 }
 
 void gAdvancedShader::drawAdvancedRect(float x, float y, float width, float height, int radius, uint8_t edges, const std::vector<gRGB>& gradient_colors, uint8_t orientation, bool alphablend, float alpha,

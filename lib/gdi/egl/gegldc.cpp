@@ -725,7 +725,15 @@ void gEGLDC::executeRectangle(const gOpcode* op) {
 		// site in lib/gui/ewidget.cpp.
 		const bool rect_blend = !gles::isGLES3() && !m_gradient_colors.empty() && m_gradient_orientation != 0 ? m_gradient_alphablend > 0 : op->parm.rectangle->useNew;
 		setAlphaBlendMode(rect_blend);
-		m_advanced_shader.setHardEdge(!rect_blend);
+		// Solid hole-mode rounded rect: mix its anti-aliased rim with what is behind it
+		// (see u_hole_aa in the shader) instead of overwriting it with a lower alpha.
+		const bool hole_aa = !rect_blend && m_radius > 0 && m_gradient_colors.empty() && m_border_width == 0;
+		if (hole_aa) {
+			glBlendColor(0.0f, 0.0f, 0.0f, 1.0f - (m_background_color_rgb.a / 255.0f));
+			glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_CONSTANT_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+		}
+		m_advanced_shader.setHoleAA(hole_aa ? (m_pixmap_surface ? 1 : 2) : 0);
+		m_advanced_shader.setHardEdge(!rect_blend && !hole_aa);
 		eDebug("[gEGLDC] rounded rect radius=%d useNew=%d GL_BLEND=%d", m_radius, (int)op->parm.rectangle->useNew, (int)glIsEnabled(GL_BLEND));
 		for (unsigned int i = 0; i < m_current_clip.rects.size(); ++i) {
 			setGlScissor(m_current_clip.rects[i]);
