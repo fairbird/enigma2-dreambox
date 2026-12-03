@@ -34,6 +34,7 @@ private:
 	GLint m_gradient_full_size_location;
 	GLint m_hard_edge_location;
 	GLint m_hole_aa_location;
+	bool m_linked = false;
 
 	// ES2-only per-corner radius uniforms (replaces integer bitmask u_edges)
 	// GLSL ES 1.00 does not support bitwise operations on integer uniforms.
@@ -60,6 +61,7 @@ public:
 	void setResolution(float width, float height);
 	void setHardEdge(bool hard);
 	void setHoleAA(int mode);
+	bool isLinked() const { return m_linked; }
 
 	void drawAdvancedRect(float x, float y, float width, float height, int radius, uint8_t edges, const std::vector<gRGB>& gradient_colors, uint8_t orientation, bool alphablend, float alpha,
 						  const gRGB& solid_color, int border_width, const gRGB& border_color, int gradient_full_size);

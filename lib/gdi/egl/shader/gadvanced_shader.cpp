@@ -352,6 +352,7 @@ bool gAdvancedShader::init() {
 		glGetProgramiv(m_program_id, GL_LINK_STATUS, &link_ok);
 		glGetIntegerv(GL_MAX_FRAGMENT_UNIFORM_VECTORS, &max_frag_vectors);
 		eDebug("[gAdvancedShader] link status=%d max_fragment_uniform_vectors=%d", (int)link_ok, (int)max_frag_vectors);
+		m_linked = (link_ok == GL_TRUE);
 		if (!link_ok) {
 			GLchar link_log[512];
 			glGetProgramInfoLog(m_program_id, sizeof(link_log), nullptr, link_log);

@@ -718,7 +718,7 @@ void gEGLDC::executeRectangle(const gOpcode* op) {
 	flushBlitBatch();
 	flushTextBatch();
 
-	if (m_radius > 0 || m_gradient_colors.size() > 0 || m_border_width > 0) {
+	if ((m_radius > 0 || m_gradient_colors.size() > 0 || m_border_width > 0) && m_advanced_shader.isLinked()) {
 		// useNew is eWidget.cpp's own proxy for "is this rectangle genuinely
 		// alphaBlend" (see setAlphaBlendMode()'s comment) - it's literally
 		// what gets passed as m_alphaBlend at every drawRectangle() call
