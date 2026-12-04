@@ -178,6 +178,8 @@ static const char* fragment_shader_es2 = R"(#version 100
     uniform float u_r_tr; // top-right
     uniform float u_r_bl; // bottom-left
     uniform float u_r_br; // bottom-right
+    uniform float u_hard_edge;
+    uniform float u_hole_aa;
     uniform vec4 u_solid_color;
     uniform float u_border_width;
     uniform vec4 u_border_color;
@@ -211,6 +213,7 @@ static const char* fragment_shader_es2 = R"(#version 100
             // See the ES3 fragment shader above for why this is a coverage
             // ramp instead of a hard discard.
             coverage = clamp(0.5 - dist, 0.0, 1.0);
+            if (u_hard_edge > 0.5) coverage = coverage >= 0.5 ? 1.0 : 0.0;
             if (coverage <= 0.0) discard;
         }
 
@@ -219,9 +222,11 @@ static const char* fragment_shader_es2 = R"(#version 100
         if (u_num_stops > 0) {
             float t = 0.0;
             if (u_gradient_orientation == 2) {
-                t = (v_pos.x - u_rect_size.x) / u_rect_size.z;
+                float gradient_size = u_gradient_full_size > 0.0 ? u_gradient_full_size : u_rect_size.z;
+                t = (v_pos.x - u_rect_size.x) / max(gradient_size - 1.0, 1.0);
             } else {
-                t = (v_pos.y - u_rect_size.y) / u_rect_size.w;
+                float gradient_size = u_gradient_full_size > 0.0 ? u_gradient_full_size : u_rect_size.w;
+                t = (v_pos.y - u_rect_size.y) / max(gradient_size - 1.0, 1.0);
             }
 
             vec4 grad_color = u_gradient_colors[0];
@@ -268,7 +273,12 @@ static const char* fragment_shader_es2 = R"(#version 100
             final_color = mix(u_border_color, final_color, inner_coverage);
         }
 
-        final_color.a *= coverage;
+        if (u_hole_aa > 0.5) {
+            if (u_hole_aa > 1.5) final_color.rgb *= final_color.a;
+            final_color.a = coverage;
+        } else {
+            final_color.a *= coverage;
+        }
 
         // See gshader.cpp's fragment shader for why this swap is here.
 #ifdef DREAMNEXTGEN
