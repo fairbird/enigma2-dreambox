@@ -218,6 +218,7 @@ int eDVBPMTParser::getProgramInfo(program &program)
 				case 0xEA: // TS_PSI_ST_SMPTE_VC1
 				{
 					int num_descriptors = 0;
+					bool hasBSSD = false;
 					for (const auto desc : *es->getDescriptors())
 					{
 						uint8_t tag = desc->getTag();
@@ -332,8 +333,7 @@ int eDVBPMTParser::getProgramInfo(program &program)
 									audio.type = audioStream::atAC3;
 									break;
 								case 0x42535344: // == 'BSSD' (LPCM)
-									isaudio = 1;
-									audio.type = audioStream::atLPCM;
+									hasBSSD = true;
 									break;
 								case 0x44524131: /* DRA is "DRA1" */
 									isaudio = 1;
@@ -440,6 +440,12 @@ int eDVBPMTParser::getProgramInfo(program &program)
 						default:
 							break;
 						}
+					}
+					// Some services signal BSSD alongside a more specific audio codec.
+					if (hasBSSD && audio.type == audioStream::atMPEG)
+					{
+						isaudio = 1;
+						audio.type = audioStream::atLPCM;
 					}
 					/* applied after the loop, independent of descriptor order */
 					if (isaudio && supp_editorial != -1)
