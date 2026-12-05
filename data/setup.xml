@@ -47,6 +47,7 @@
 		<item level="1" text="AAC downmix" description="Select whether multichannel audio tracks should be downmixed to stereo." requires="CanDownmixAAC" indent="1">config.av.downmix_aac</item>
 		<item level="1" text="AAC plus downmix" description="Select whether multichannel audio tracks should be downmixed to stereo." requires="CanDownmixAACPlus" indent="1">config.av.downmix_aacplus</item>
 		<item level="1" text="AAC transcoding" description="Select whether AAC audio tracks should be transcoded." requires="CanAACTranscode" indent="1">config.av.transcodeaac</item>
+		<item level="1" text="HDMI audio output" description="Switch off HDMI sound when listening through an optical receiver." requires="CanSwitchHdmiAudio" indent="1">config.av.hdmiAudioEnabled</item>
 		<item level="1" text="Audio Source" description="Select whether multichannel audio tracks should be converted to PCM or SPDIF." requires="Canaudiosource" indent="1">config.av.audio_source</item>
 		<item level="1" text="Audio Synchronization" />
 		<item level="1" text="General AC3 delay" description="This option selects the general audio delay of Dolby Digital sound tracks." indent="1">config.av.generalAC3delay</item>

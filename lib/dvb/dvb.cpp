@@ -1870,8 +1870,9 @@ public:
 	void setTimebaseChange(int ratio) { m_timebase_change = ratio; } /* 16bit fixpoint, 0 for disable */
 	void setParitySwitchDelay(int msdelay) { m_parity_switch_delay = msdelay; }
 protected:
-	int m_iframe_search, m_iframe_state, m_pid;
-	int m_timebase_change;
+	std::atomic<int> m_iframe_search;
+	int m_iframe_state, m_pid;
+	std::atomic<int> m_timebase_change;
 	int m_packet_size;
 	int m_parity_switch_delay;
 	int m_parity;

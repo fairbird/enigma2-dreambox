@@ -42,7 +42,7 @@ private:
 	bool m_fcc_enable;
 	static int m_debug;
 	static int m_close_invalidates_attributes;
-	int m_is_slow_motion, m_is_fast_forward, m_is_freezed;
+	int m_is_slow_motion, m_is_fast_forward, m_is_freezed = 0;
 	ePtr<eSocketNotifier> m_sn;
 	void video_event(int what);
 	sigc::signal<void(struct iTSMPEGDecoder::videoEvent)> m_event;
@@ -60,8 +60,12 @@ private:
 #ifdef DREAMNEXTGEN
 	/* decoders beyond the first take memory input */
 	eDVBVideoSwDemux *m_sw_demux = nullptr;
+#endif
+#if defined(DREAMNEXTGEN)
 	/* the PCR of the service for the clock of a mosaic decoder */
 	int m_pcrpid = -1;
+#endif
+#if defined(DREAMNEXTGEN)
 	ePtr<eTimer> m_sysfs_poll_timer;
 	bool m_sysfs_size_event_sent;
 	unsigned int m_sysfs_poll_attempts;
@@ -79,6 +83,8 @@ public:
 	void unfreeze();
 #ifdef DREAMNEXTGEN
 	void setPcrPid(int pid) { m_pcrpid = pid; }
+#endif
+#ifdef DREAMNEXTGEN
 	/* Explicit VIDEO_PLAY ioctl used by trick→play recovery dance.
 	 * Distinct from startPid() which also opens demux + sets stream type. */
 	void playRecovery();

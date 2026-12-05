@@ -739,7 +739,7 @@ public:
 	eRdWrLock m_lock;
 
 			/* backend */
-	enum { evtSeek, evtSkipmode, evtSpanChanged };
+	enum { evtSeek, evtSkipmode, evtSpanChanged, evtFilePause };
 	RESULT connectEvent(const sigc::slot<void(int)> &event, ePtr<eConnection> &connection);
 
 	std::list<std::pair<pts_t,pts_t> > m_spans;	/* begin, end */

@@ -6,7 +6,7 @@ if HAVE_LIBDDVD
 SUBDIRS += DVDPlayer
 endif
 
-if DREAMNEXTGEN
+if AML_DVB_AV
 SUBDIRS += QuadPip
 endif
 

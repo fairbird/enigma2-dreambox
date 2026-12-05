@@ -987,6 +987,7 @@ int eEncoder::allocateEncoder(const std::string &serviceref, int &buffersize,
 	if(encoder_index >= (int)encoder.size())
 	{
 		eWarning("[eEncoder] no encoders free");
+		errno = EBUSY;
 		return(-1);
 	}
 

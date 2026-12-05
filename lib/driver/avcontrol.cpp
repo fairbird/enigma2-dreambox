@@ -61,7 +61,6 @@ const char *proc_videoaspect_r = "/sys/class/video/screen_mode"; // NOSONAR
 const char *proc_videoaspect_w = "/sys/class/video/screen_mode"; // NOSONAR
 const char *proc_osd_alpha = "/sys/class/graphics/fb0/osd_plane_alpha";	 // NOSONAR
 const char *proc_hdmi_attr = "/sys/class/amhdmitx/amhdmitx0/attr";	 // NOSONAR
-const char *proc_hdmi_phy = "/sys/class/amhdmitx/amhdmitx0/phy";	 // NOSONAR
 #else
 const char *proc_policy169 = "/proc/stb/video/policy2";		 // NOSONAR
 const char *proc_policy43 = "/proc/stb/video/policy";		 // NOSONAR
@@ -69,6 +68,9 @@ const char *proc_videomode = "/proc/stb/video/videomode";	 // NOSONAR
 const char *proc_videoaspect_r = "/proc/stb/vmpeg/0/aspect"; // NOSONAR
 const char *proc_videoaspect_w = "/proc/stb/video/aspect";	 // NOSONAR
 const char *proc_osd_alpha = "/proc/stb/video/alpha";	 // NOSONAR
+#endif
+#if defined(DREAMNEXTGEN)
+const char *proc_hdmi_phy = "/sys/class/amhdmitx/amhdmitx0/phy";	 // NOSONAR
 #endif
 const char *proc_videomode_50 = "/proc/stb/video/videomode_50hz"; // NOSONAR
 const char *proc_videomode_60 = "/proc/stb/video/videomode_60hz"; // NOSONAR
@@ -536,6 +538,17 @@ std::string eAVControl::getVideoMode(const std::string &defaultVal, int flags) c
 /// @param flags bit ( 1 = DEBUG , 2 = SUPPRESS_NOT_EXISTS , 4 = SUPPRESS_READWRITE_ERROR)
 void eAVControl::setVideoMode(const std::string &newMode, int flags) const
 {
+	applyVideoMode(newMode, flags, false);
+}
+
+void eAVControl::setMatchedVideoMode(const std::string &mode, bool fractional) const
+{
+	if (normalizeVideoMode(mode) != getVideoMode("") || fractional != m_fractional_refresh)
+		applyVideoMode(mode, FLAGS_DEBUG, fractional);
+}
+
+void eAVControl::applyVideoMode(const std::string &newMode, int flags, bool fractional) const
+{
 	std::string driverMode = getDriverVideoMode(newMode);
 #ifdef DREAMNEXTGEN
 	if (!m_encoder_active && m_hdmi_phy_off)
@@ -558,14 +571,14 @@ void eAVControl::setVideoMode(const std::string &newMode, int flags) const
 	}
 	writeHDMIColorFormat(driverMode, flags);
 #endif
-#ifdef VIDEO_MODE_50
+#if defined(VIDEO_MODE_50)
 	// gigablue driver bug
 	CFile::writeStr(proc_videomode_50, driverMode, __MODULE__, flags);
 	CFile::writeStr(proc_videomode_60, driverMode, __MODULE__, flags);
 #else
 	CFile::writeStr(proc_videomode, driverMode, __MODULE__, flags);
 #endif
-#ifdef DREAMNEXTGEN
+#if defined(DREAMNEXTGEN)
 	// Rebuilding autoexec.img writes to the flash, so only do it when the mode really changed.
 	const std::string hdmiMode = "setenv hdmimode " + driverMode;
 	const std::string outputMode = "setenv outputmode " + driverMode;
@@ -617,6 +630,15 @@ void eAVControl::applyHDMIColorFormat(int flags) const
 	// The driver applies a new format only with the next mode write.
 	CFile::writeStr(proc_videomode, driverMode, __MODULE__, flags);
 #endif
+}
+
+void eAVControl::setHDMIColorspace(const std::string &colorspace, int flags)
+{
+	if (colorspace != m_hdmi_colorspace)
+	{
+		m_hdmi_colorspace = colorspace;
+		applyHDMIColorFormat(flags);
+	}
 }
 
 /// @brief Set the HDMI colour depth
@@ -778,7 +800,7 @@ std::string eAVControl::getPreferredModes(int flags) const
 std::string eAVControl::readAvailableModes(int flags) const
 {
 
-#ifdef DREAMNEXTGEN
+#if defined(DREAMNEXTGEN)
 	return std::string("480i 576i 480p 576p 720p 720p50 1080i 1080i50 1080p 1080p24 1080p25 1080p30 1080p50 2160p24 2160p25 2160p30 2160p50 2160p smpte24 smpte25 smpte30 smpte50 smpte60");
 #else
 	const char *fileName = "/proc/stb/video/videomode_choices";
@@ -1050,6 +1072,11 @@ void eAVControl::setVideoSize(int top, int left, int width, int height, int flag
 
 	if (flags & FLAGS_DEBUG)
 		eDebug("[%s] %s: T:%d L:%d W:%d H:%d", __MODULE__, "setVideoSize", top, left, width, height);
+}
+
+void eAVControl::setHdmiAudioEnabled(bool enabled) const
+{
+	(void)enabled;
 }
 
 void eAVControl::setOSDAlpha(int alpha, int flags) const

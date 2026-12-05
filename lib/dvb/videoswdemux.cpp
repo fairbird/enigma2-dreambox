@@ -60,6 +60,7 @@ int eDVBVideoSwDemux::start(int pid, Codec codec, int pcr_pid)
 	if (m_fd_demux < 0)
 	{
 		eWarning("[eDVBVideoSwDemux] unable to open demux");
+		stop();
 		return -1;
 	}
 	::fcntl(m_fd_demux, F_SETFL, O_NONBLOCK);
@@ -75,8 +76,7 @@ int eDVBVideoSwDemux::start(int pid, Codec codec, int pcr_pid)
 	if (::ioctl(m_fd_demux, DMX_SET_PES_FILTER, &flt) < 0)
 	{
 		eWarning("[eDVBVideoSwDemux] unable to tap video PID %04x: %m", pid);
-		::close(m_fd_demux);
-		m_fd_demux = -1;
+		stop();
 		return -1;
 	}
 

@@ -10,7 +10,7 @@ if HAVE_TEMPFANCONTROL
 SUBDIRS += TempFanControl
 endif
 
-if DREAMNEXTGEN
+if AML_SYSTEM_PLUGINS
 SUBDIRS += AmlFRQ VideoEnhancementAML
 else
 SUBDIRS += VideoEnhancement

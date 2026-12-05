@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from os import W_OK, access
-from os.path import exists
+from os.path import exists, join
 from time import sleep
 
 from enigma import eAVControl, getDesktop
@@ -623,6 +623,11 @@ def InitAVSwitch():
 		config.av.autovolume.addNotifier(setAutoVolume)
 	else:
 		config.av.autovolume = ConfigNothing()
+
+	def setAudioMode(mode, value):
+		path = join("/proc/stb/audio", mode)
+		fileWriteLine(path, value, source=MODULE_NAME)
+
 	multiChannel = access("/proc/stb/audio/multichannel_pcm", W_OK)
 	BoxInfo.setItem("supportPcmMultichannel", multiChannel)
 	if multiChannel:
@@ -685,7 +690,7 @@ def InitAVSwitch():
 	BoxInfo.setItem("CanAC3plusTranscode", AC3plusTranscode)
 	if AC3plusTranscode:
 		def setAC3plusTranscode(configElement):
-			fileWriteLine("/proc/stb/audio/ac3plus", configElement.value, source=MODULE_NAME)
+			setAudioMode("ac3plus", configElement.value)
 
 		if MACHINEBUILD in ("dm900", "dm920", "dm7080", "dm820", "dm520"):
 			choiceList = [
@@ -721,7 +726,7 @@ def InitAVSwitch():
 	BoxInfo.setItem("CanAC4", AC4)
 	if AC4:
 		def setAC4(configElement):
-			fileWriteLine("/proc/stb/audio/ac4", configElement.value, source=MODULE_NAME)
+			setAudioMode("ac4", configElement.value)
 
 		config.av.ac4 = ConfigSelection(default="hdmi_best", choices=[
 			("hdmi_best", _("Use best / Controlled by HDMI")),
@@ -738,7 +743,7 @@ def InitAVSwitch():
 	BoxInfo.setItem("CanDTSHD", dtsHD)
 	if dtsHD:
 		def setDTSHD(configElement):
-			fileWriteLine("/proc/stb/audio/dtshd", configElement.value, source=MODULE_NAME)
+			setAudioMode("dtshd", configElement.value)
 
 		if MACHINEBUILD in ("dm7080", "dm820"):
 			default = "use_hdmi_caps"
@@ -766,7 +771,7 @@ def InitAVSwitch():
 		config.av.dtshd.addNotifier(setDTSHD)
 	if MACHINEBUILD in ("dreamone", "dreamtwo"):
 		def setTrueHD(configElement):
-			fileWriteLine("/proc/stb/audio/truehd", configElement.value, source=MODULE_NAME)
+			setAudioMode("truehd", configElement.value)
 
 		BoxInfo.setItem("CanTrueHD", ["downmix", "passthrough", "hdmi_best"])
 		config.av.truehd = ConfigSelection(default="downmix", choices=[
@@ -863,7 +868,7 @@ def InitAVSwitch():
 	BoxInfo.setItem("CanAACTranscode", aacTranscode)
 	if aacTranscode:
 		def setAACTranscode(configElement):
-			fileWriteLine("/proc/stb/audio/aac_transcode", configElement.value, source=MODULE_NAME)
+			setAudioMode("aac_transcode", configElement.value)
 
 		config.av.transcodeaac = ConfigSelection(default=default, choices=aacTranscode)
 		config.av.transcodeaac.addNotifier(setAACTranscode)
@@ -1235,6 +1240,23 @@ class AVSwitchBase:
 	def setVideoModeDirect(self, mode):
 		eAVControl.getInstance().setVideoMode(mode)
 
+	def matchFrameRate(self, port, mode, rate, frameRate):
+		if port != "HDMI" or rate not in ("auto", "multi"):
+			return False
+		if frameRate in (23976, 24000):
+			refresh = 24 if rate == "auto" else 60
+		elif frameRate in (25000, 50000):
+			refresh = 50
+		elif frameRate in (29970, 30000, 59940, 60000):
+			refresh = 60
+		else:
+			return False
+		target = self.rates.get(mode, {}).get(rate, {}).get(refresh)
+		if target and target in self.modes_preferred:
+			eAVControl.getInstance().setMatchedVideoMode(target, frameRate in (23976, 29970, 59940))
+			return True
+		return False
+
 	def setMode(self, port, mode, rate, force=None):
 		print(f"[AVSwitch] Setting mode for port '{port}', mode '{mode}', rate '{rate}'.")
 		modes = self.rates[mode][rate]
@@ -1250,7 +1272,8 @@ class AVSwitchBase:
 			mode24 = mode60
 			if force == 50:
 				mode24 = mode50
-		eAVControl.getInstance().setVideoModeMulti(mode50, mode60, mode24, 1)
+		if not (MACHINEBUILD == "gtxcombo" and force is None and config.av.autores.value == "disabled" and self.matchFrameRate(port, mode, rate, eAVControl.getInstance().getFrameRate(0))):
+			eAVControl.getInstance().setVideoModeMulti(mode50, mode60, mode24, 1)
 		if eAVControl.getInstance().hasVideoAxis():
 			limits = [int(x) for x in eAVControl.getInstance().getVideoAxis(mode).split()]
 			config.osd.dst_left.setChoices(default=limits[0], first=limits[0] - 255, last=limits[0] + 255)

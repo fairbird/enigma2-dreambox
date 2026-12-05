@@ -1145,7 +1145,8 @@ void eDVBVideo::sysfs_poll_timeout()
 	int new_width = -1, new_height = -1, new_framerate = -1, new_progressive = -1;
 	if (m_sysfs_poll_attempts < 10)
 		++m_sysfs_poll_attempts;
-	
+
+	const int aspect = m_aspect;
 	CFile::parseInt(&new_width, "/sys/class/video/frame_width");
 	CFile::parseInt(&new_height, "/sys/class/video/frame_height");
 	CFile::parseInt(&new_framerate, "/proc/stb/vmpeg/0/frame_rate");
@@ -1157,10 +1158,11 @@ void eDVBVideo::sysfs_poll_timeout()
 	// values before listeners are connected, which otherwise suppresses the
 	// only size event on AMLogic.
 	if (new_width > 0 && new_height > 0 &&
-		(!m_sysfs_size_event_sent || new_width != m_width || new_height != m_height))
+		(!m_sysfs_size_event_sent || new_width != m_width || new_height != m_height || aspect != m_aspect))
 	{
 		m_width = new_width;
 		m_height = new_height;
+		m_aspect = aspect;
 		
 		struct iTSMPEGDecoder::videoEvent event;
 		event.type = iTSMPEGDecoder::videoEvent::eventSizeChanged;
