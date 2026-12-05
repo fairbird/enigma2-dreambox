@@ -521,7 +521,7 @@ public:
 	// Render thread only.
 	virtual bool canStepAnimationBetweenOpcodes() const { return false; }
 
-	virtual void renderGlyph(const ePoint &pos, gPixmap *glyph_mask, const gRGB &color);
+	virtual void renderGlyph(const ePoint &pos, gPixmap *glyph_mask, const gRGB &color, const gRegion *textClip = nullptr);
 
 	virtual void enableSpinner();
 	virtual void disableSpinner();
