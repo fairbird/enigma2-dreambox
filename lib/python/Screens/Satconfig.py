@@ -765,8 +765,8 @@ class NimSetup(Setup, ServiceStopScreen):
 		# DAB+ satellite choices are derived from the live tuner topology. Keep
 		# their menu gating and position list in sync when a tuner is changed
 		# without requiring an Enigma2 restart.
-		from Components.RTLSDR import updateDABBoxInfo
-		updateDABBoxInfo()
+		from Components.RTLSDR import updateDABBoxInfo  # Avoid importing DAB during tuner setup initialization.
+		updateDABBoxInfo(refreshUSB=False)
 		showrotorpositionChoicesUpdate(update=True)
 		preferredTunerChoicesUpdate(update=True)
 
