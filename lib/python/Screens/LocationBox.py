@@ -14,7 +14,7 @@ from Tools.BoundFunction import boundFunction
 from Tools.Directories import createDir as directories_createDir, removeDir as directories_removeDir
 from Components.config import config
 from os import sep, stat, statvfs
-from os.path import isdir
+from os.path import dirname, isdir, join, normpath
 import os
 
 # Quickselect
@@ -26,7 +26,8 @@ from Components.Label import Label
 from Components.Pixmap import Pixmap
 from Components.Sources.StaticText import StaticText
 from Components.Button import Button
-from Components.FileList import FileList
+from Components.Console import Console
+from Components.FileList import AUTOFS_ROOT, FileList
 from Components.MenuList import MenuList
 
 # Timer
@@ -94,6 +95,7 @@ class LocationBox(Screen, NumericalTextInput):
 		self.autoAdd = autoAdd
 		self.editDir = editDir
 		self.inhibitDirs = inhibitDirs
+		self.mountCheck = None
 
 		# Initialize FileList
 		self["filelist"] = FileList(currDir, showDirectories=True, showFiles=False, inhibitMounts=inhibitMounts, inhibitDirs=inhibitDirs)
@@ -347,11 +349,38 @@ class LocationBox(Screen, NumericalTextInput):
 		self[self.currList].pageDown()
 		self.updateTarget()
 
+	def isAutofsEntry(self, directory):
+		return self.currList == "filelist" and self["filelist"].getCurrentDirectory() is None and directory and dirname(normpath(directory)) == AUTOFS_ROOT
+
+	def accessDirectory(self, callback):
+		def accessDone(data, retVal, extra):
+			if self.mountCheck is not check:
+				return
+			self.mountCheck = None
+			if self.execing and self.currList == "filelist" and self.getPreferredFolder() == directory:
+				if retVal:
+					self.session.showInfo(_("Unable to access '%s'.") % directory)
+				else:
+					callback()
+
+		directory = self.getPreferredFolder()
+		if not self.isAutofsEntry(directory):
+			callback()
+		else:
+			# Resolve the autofs trigger outside the GUI thread.
+			if self.mountCheck:
+				self.mountCheck.killAll()
+			self.mountCheck = check = Console()
+			check.ePopen(("/usr/bin/test", "test", "-d", join(directory, ".")), accessDone)
+
+	def enterDirectory(self):
+		self["filelist"].descent()
+		self.updateTarget()
+
 	def ok(self):
 		if self.currList == "filelist":
 			if self["filelist"].canDescent():
-				self["filelist"].descent()
-				self.updateTarget()
+				self.accessDirectory(self.enterDirectory)
 		else:
 			self.select()
 
@@ -397,6 +426,9 @@ class LocationBox(Screen, NumericalTextInput):
 			self.close(ret)
 
 	def select(self):
+		self.accessDirectory(self.selectDirectory)
+
+	def selectDirectory(self):
 		currentFolder = self.getPreferredFolder()
 		# Do nothing unless current Directory is valid
 		if currentFolder is not None:
@@ -406,7 +438,7 @@ class LocationBox(Screen, NumericalTextInput):
 				try:
 					s = os.statvfs(currentFolder)
 					if (s.f_bavail * s.f_bsize) / 1000000 > self.minFree:
-						# Automatically confirm if we have enough free disk Space available
+						# Automatically confirm if we have enough disk Space
 						return self.selectConfirmed(True)
 				except OSError:
 					pass
