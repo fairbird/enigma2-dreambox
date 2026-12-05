@@ -46,6 +46,10 @@ https://creativecommons.org/licenses/by-nc-sa/4.0/
 #include <lib/gui/ewindowstyleskinned.h>
 #include <sstream>
 
+#ifdef HAVE_EGL
+#include <lib/gdi/egl/gles_version.h>
+#endif
+
 // Width used for unbounded text measurement (wider than any real screen)
 static constexpr int TEXT_MEASURE_MAX_WIDTH = 8000;
 
@@ -1871,12 +1875,14 @@ void eListboxPythonMultiContent::paint(gPainter &painter, eWindowStyle &style, c
 				painter.setGradient(local_style->m_gradient_colors[mode], local_style->m_gradient_direction[mode], local_style->m_gradient_alphablend[mode]);
 			else
 				painter.setBackgroundColor(gRGB(defaultBackColor));
-			// See eListboxPythonStringContent::paint()'s matching comment -
-			// this is the skin-configured (eListboxStyle) item background,
-			// the path most listboxes (e.g. a plain skinned menu list) hit,
-			// as opposed to the per-item TYPE_TEXT cornerRadius tuple
-			// handled further down in this function.
+			// A rounded list item is an OSD overlay, not a video hole.
+			// Use normal alpha compositing on GLES2 to preserve its
+			// background opacity and rounded anti-aliased corners.
+#ifdef HAVE_EGL
+			painter.drawRectangle(itemRect, painter.usingGLES() && radius && !gles::isGLES3());
+#else
 			painter.drawRectangle(itemRect);
+#endif
 		}
 		else
 			clearRegion(painter, style, local_style, ePyObject(), ePyObject(), ePyObject(), ePyObject(), selected, marked, itemregion, sel_clip, offs, itemRect.size(), cursorValid, true, orientation, even);

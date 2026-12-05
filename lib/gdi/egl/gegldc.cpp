@@ -734,7 +734,7 @@ void gEGLDC::executeRectangle(const gOpcode* op) {
 		}
 		m_advanced_shader.setHoleAA(hole_aa ? (m_pixmap_surface ? 1 : 2) : 0);
 		m_advanced_shader.setHardEdge(!rect_blend && !hole_aa);
-		eDebug("[gEGLDC] rounded rect radius=%d useNew=%d GL_BLEND=%d", m_radius, (int)op->parm.rectangle->useNew, (int)glIsEnabled(GL_BLEND));
+		eDebug("[gEGLDC] rounded rect radius=%d edges=0x%x useNew=%d pixmap=%d holeAA=%d bgAlpha=%u gradient=%u border=%d GL_BLEND=%d", m_radius, (unsigned)m_radius_edges, (int)op->parm.rectangle->useNew, (int)m_pixmap_surface, hole_aa ? (m_pixmap_surface ? 1 : 2) : 0, (unsigned)m_background_color_rgb.a, (unsigned)m_gradient_colors.size(), m_border_width, (int)glIsEnabled(GL_BLEND));
 		for (unsigned int i = 0; i < m_current_clip.rects.size(); ++i) {
 			setGlScissor(m_current_clip.rects[i]);
 			m_advanced_shader.drawAdvancedRect(op->parm.rectangle->area.x() + m_current_offset.x(), op->parm.rectangle->area.y() + m_current_offset.y(), op->parm.rectangle->area.width(),
