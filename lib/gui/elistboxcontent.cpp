@@ -46,10 +46,6 @@ https://creativecommons.org/licenses/by-nc-sa/4.0/
 #include <lib/gui/ewindowstyleskinned.h>
 #include <sstream>
 
-#ifdef HAVE_EGL
-#include <lib/gdi/egl/gles_version.h>
-#endif
-
 // Width used for unbounded text measurement (wider than any real screen)
 static constexpr int TEXT_MEASURE_MAX_WIDTH = 8000;
 
@@ -1878,11 +1874,7 @@ void eListboxPythonMultiContent::paint(gPainter &painter, eWindowStyle &style, c
 			// A rounded list item is an OSD overlay, not a video hole.
 			// Use normal alpha compositing on GLES2 to preserve its
 			// background opacity and rounded anti-aliased corners.
-#ifdef HAVE_EGL
-			painter.drawRectangle(itemRect, painter.usingGLES() && radius && !gles::isGLES3());
-#else
 			painter.drawRectangle(itemRect);
-#endif
 		}
 		else
 			clearRegion(painter, style, local_style, ePyObject(), ePyObject(), ePyObject(), ePyObject(), selected, marked, itemregion, sel_clip, offs, itemRect.size(), cursorValid, true, orientation, even);

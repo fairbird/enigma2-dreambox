@@ -727,7 +727,11 @@ void gEGLDC::executeRectangle(const gOpcode* op) {
 		setAlphaBlendMode(rect_blend);
 		// Solid hole-mode rounded rect: mix its anti-aliased rim with what is behind it
 		// (see u_hole_aa in the shader) instead of overwriting it with a lower alpha.
+#if defined(HWDM7080) || defined(HWDM820)
+		const bool hole_aa = !rect_blend && m_radius > 0 && m_gradient_colors.empty() && m_border_width == 0;
+#else
 		const bool hole_aa = m_pixmap_surface && !rect_blend && m_radius > 0 && m_gradient_colors.empty() && m_border_width == 0;
+#endif
 		if (hole_aa) {
 			glBlendColor(0.0f, 0.0f, 0.0f, 1.0f - (m_background_color_rgb.a / 255.0f));
 			glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_CONSTANT_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
