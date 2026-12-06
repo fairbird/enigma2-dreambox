@@ -723,21 +723,39 @@ void gEGLDC::executeRectangle(const gOpcode* op) {
 		// alphaBlend" (see setAlphaBlendMode()'s comment) - it's literally
 		// what gets passed as m_alphaBlend at every drawRectangle() call
 		// site in lib/gui/ewidget.cpp.
-		const bool rect_blend = !gles::isGLES3() && !m_gradient_colors.empty() && m_gradient_orientation != 0 ? m_gradient_alphablend > 0 : op->parm.rectangle->useNew;
-		setAlphaBlendMode(rect_blend);
-		// Solid hole-mode rounded rect: mix its anti-aliased rim with what is behind it
-		// (see u_hole_aa in the shader) instead of overwriting it with a lower alpha.
+		bool rect_blend = false;
+		bool replace_coverage = false;
+
 #if defined(HWDM7080) || defined(HWDM820)
-		const bool hole_aa = !rect_blend && m_radius > 0 && m_gradient_colors.empty() && m_border_width == 0;
+		const bool has_gradient = !m_gradient_colors.empty();
+
+		if (m_border_width > 0) {
+			rect_blend = op->parm.rectangle->useNew || m_radius > 0 || (has_gradient && m_gradient_alphablend);
+		} else {
+			rect_blend = op->parm.rectangle->useNew || (has_gradient && m_gradient_alphablend);
+		}
+
+		replace_coverage = m_border_width == 0 && m_radius > 0 && !rect_blend;
+
+		setAlphaBlendMode(rect_blend);
+		m_advanced_shader.setHoleAA(0);
+		m_advanced_shader.setHardEdge(false);
+
 #else
+		rect_blend = !gles::isGLES3() && !m_gradient_colors.empty() && m_gradient_orientation != 0 ? m_gradient_alphablend > 0 : op->parm.rectangle->useNew;
+
+		setAlphaBlendMode(rect_blend);
+
 		const bool hole_aa = m_pixmap_surface && !rect_blend && m_radius > 0 && m_gradient_colors.empty() && m_border_width == 0;
-#endif
+
 		if (hole_aa) {
 			glBlendColor(0.0f, 0.0f, 0.0f, 1.0f - (m_background_color_rgb.a / 255.0f));
 			glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_CONSTANT_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 		}
-		m_advanced_shader.setHoleAA(hole_aa ? (m_pixmap_surface ? 1 : 2) : 0);
+
+		m_advanced_shader.setHoleAA(hole_aa ? 1 : 0);
 		m_advanced_shader.setHardEdge(!rect_blend && !hole_aa);
+#endif
 		eDebug("[gEGLDC] rounded rect radius=%d edges=0x%x useNew=%d pixmap=%d holeAA=%d bgAlpha=%u gradient=%u border=%d GL_BLEND=%d", m_radius, (unsigned)m_radius_edges, (int)op->parm.rectangle->useNew, (int)m_pixmap_surface, hole_aa ? (m_pixmap_surface ? 1 : 2) : 0, (unsigned)m_background_color_rgb.a, (unsigned)m_gradient_colors.size(), m_border_width, (int)glIsEnabled(GL_BLEND));
 		static int s_diag_count = 0;
 		const bool diag = s_diag_count < 12;
@@ -755,8 +773,10 @@ void gEGLDC::executeRectangle(const gOpcode* op) {
 			setGlScissor(m_current_clip.rects[i]);
 			m_advanced_shader.drawAdvancedRect(op->parm.rectangle->area.x() + m_current_offset.x(), op->parm.rectangle->area.y() + m_current_offset.y(), op->parm.rectangle->area.width(),
 											   op->parm.rectangle->area.height(), m_radius, m_radius_edges, m_gradient_colors, m_gradient_orientation, m_gradient_alphablend > 0,
-											   1.0f - (m_background_color_rgb.a / 255.0f), m_background_color_rgb, m_border_width, m_border_color, m_gradient_fullSize);
+											   1.0f - (m_background_color_rgb.a / 255.0f), m_background_color_rgb, m_border_width, m_border_color, m_gradient_fullSize, replace_coverage);
 		}
+		if (replace_coverage)
+			setAlphaBlendMode(rect_blend);
 		if (diag) {
 			s_diag_count++;
 			const GLenum diag_err = glGetError();

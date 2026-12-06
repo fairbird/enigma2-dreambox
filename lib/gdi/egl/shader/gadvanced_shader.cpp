@@ -184,6 +184,7 @@ static const char* fragment_shader_es2 = R"(#version 100
     uniform float u_r_br; // bottom-right
     uniform float u_hard_edge;
     uniform float u_hole_aa;
+    uniform int u_coverage_pass;
     uniform vec4 u_solid_color;
     uniform float u_border_width;
     uniform vec4 u_border_color;
@@ -290,6 +291,11 @@ static const char* fragment_shader_es2 = R"(#version 100
 #else
         gl_FragColor = final_color.bgra;
 #endif
+
+        if (u_coverage_pass == 1)
+            gl_FragColor = vec4(0.0, 0.0, 0.0, coverage);
+        else if (u_coverage_pass == 2)
+            gl_FragColor.rgb *= coverage;
     }
 )";
 
@@ -392,6 +398,7 @@ bool gAdvancedShader::init() {
 	m_gradient_full_size_location = glGetUniformLocation(m_program_id, "u_gradient_full_size");
 	m_hard_edge_location = glGetUniformLocation(m_program_id, "u_hard_edge");
 	m_hole_aa_location = glGetUniformLocation(m_program_id, "u_hole_aa");
+	m_coverage_pass_location = glGetUniformLocation(m_program_id, "u_coverage_pass");
 
 	// ES2-only per-corner radius locations
 	if (!gles::isGLES3()) {
@@ -470,7 +477,7 @@ void gAdvancedShader::setHoleAA(int mode) {
 }
 
 void gAdvancedShader::drawAdvancedRect(float x, float y, float width, float height, int radius, uint8_t edges, const std::vector<gRGB>& gradient_colors, uint8_t orientation, bool alphablend, float alpha,
-									   const gRGB& solid_color, int border_width, const gRGB& border_color, int gradient_full_size) {
+									   const gRGB& solid_color, int border_width, const gRGB& border_color, int gradient_full_size, bool replaceCoverage) {
 	bind();
 
 	glUniform4f(m_rect_size_location, x, y, width, height);
@@ -519,7 +526,28 @@ void gAdvancedShader::drawAdvancedRect(float x, float y, float width, float heig
 
 	bindVAO();
 	glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
-	gles::uploadDynamicVBO(sizeof(vertices), vertices);
-	glDrawArrays(GL_TRIANGLES, 0, 6);
+	glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(vertices), vertices);
+
+	if (replaceCoverage && m_coverage_pass_location >= 0) {
+		glEnable(GL_BLEND);
+		glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
+
+		glBlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_ALPHA);
+		glUniform1i(m_coverage_pass_location, 1);
+		glDrawArrays(GL_TRIANGLES, 0, 6);
+
+		glBlendFunc(GL_ONE, GL_ONE);
+		glUniform1i(m_coverage_pass_location, 2);
+		glDrawArrays(GL_TRIANGLES, 0, 6);
+
+		glUniform1i(m_coverage_pass_location, 0);
+		glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
+		glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+	} else {
+		if (m_coverage_pass_location >= 0)
+			glUniform1i(m_coverage_pass_location, 0);
+		glDrawArrays(GL_TRIANGLES, 0, 6);
+	}
+
 	unbindVAO();
 }
