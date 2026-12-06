@@ -735,11 +735,32 @@ void gEGLDC::executeRectangle(const gOpcode* op) {
 		m_advanced_shader.setHoleAA(hole_aa ? (m_pixmap_surface ? 1 : 2) : 0);
 		m_advanced_shader.setHardEdge(!rect_blend && !hole_aa);
 		eDebug("[gEGLDC] rounded rect radius=%d edges=0x%x useNew=%d pixmap=%d holeAA=%d bgAlpha=%u gradient=%u border=%d GL_BLEND=%d", m_radius, (unsigned)m_radius_edges, (int)op->parm.rectangle->useNew, (int)m_pixmap_surface, hole_aa ? (m_pixmap_surface ? 1 : 2) : 0, (unsigned)m_background_color_rgb.a, (unsigned)m_gradient_colors.size(), m_border_width, (int)glIsEnabled(GL_BLEND));
+		static int s_diag_count = 0;
+		const bool diag = s_diag_count < 12;
+		GLubyte diag_pre[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+		GLubyte diag_post[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+		const int diag_cx = std::max(0, std::min((int)m_width - 1, op->parm.rectangle->area.x() + m_current_offset.x() + op->parm.rectangle->area.width() / 2));
+		const int diag_cy = std::max(0, std::min((int)m_height - 1, op->parm.rectangle->area.y() + m_current_offset.y() + op->parm.rectangle->area.height() / 2));
+		if (diag) {
+			while (glGetError() != GL_NO_ERROR) {
+			}
+			glReadPixels(diag_cx, diag_cy, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, diag_pre);
+			glReadPixels(diag_cx, (int)m_height - 1 - diag_cy, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, diag_pre + 4);
+		}
 		for (unsigned int i = 0; i < m_current_clip.rects.size(); ++i) {
 			setGlScissor(m_current_clip.rects[i]);
 			m_advanced_shader.drawAdvancedRect(op->parm.rectangle->area.x() + m_current_offset.x(), op->parm.rectangle->area.y() + m_current_offset.y(), op->parm.rectangle->area.width(),
 											   op->parm.rectangle->area.height(), m_radius, m_radius_edges, m_gradient_colors, m_gradient_orientation, m_gradient_alphablend > 0,
 											   1.0f - (m_background_color_rgb.a / 255.0f), m_background_color_rgb, m_border_width, m_border_color, m_gradient_fullSize);
+		}
+		if (diag) {
+			s_diag_count++;
+			const GLenum diag_err = glGetError();
+			glReadPixels(diag_cx, diag_cy, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, diag_post);
+			glReadPixels(diag_cx, (int)m_height - 1 - diag_cy, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, diag_post + 4);
+			eDebug("[gEGLDC] diag rect c=%d,%d size=%dx%d err=0x%x pre=%u,%u,%u,%u/%u,%u,%u,%u post=%u,%u,%u,%u/%u,%u,%u,%u", diag_cx, diag_cy, op->parm.rectangle->area.width(), op->parm.rectangle->area.height(), (unsigned)diag_err,
+				   diag_pre[0], diag_pre[1], diag_pre[2], diag_pre[3], diag_pre[4], diag_pre[5], diag_pre[6], diag_pre[7],
+				   diag_post[0], diag_post[1], diag_post[2], diag_post[3], diag_post[4], diag_post[5], diag_post[6], diag_post[7]);
 		}
 	} else {
 		float r = m_background_color_rgb.r / 255.0f;
