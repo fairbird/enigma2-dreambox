@@ -693,6 +693,92 @@ void gEGLDC::executeFillRegion(const gOpcode* op) {
 	glEnable(GL_BLEND);
 }
 
+void gEGLDC::drawRoundedSolidRect(const gRegion& clip, const eRect& area, int radius, int edges, const gRGB& color) {
+	const int corner = (int)std::ceil(std::min((float)radius, std::min(area.width(), area.height()) * 0.5f));
+
+	if (corner <= 0)
+		return;
+
+	const int left = area.left();
+	const int top = area.top();
+	const int right = area.right();
+	const int bottom = area.bottom();
+
+	const eRect corners[4] = {
+		(edges & 1) ? eRect(left, top, corner, corner) : eRect(),
+		(edges & 2) ? eRect(right - corner, top, corner, corner) : eRect(),
+		(edges & 4) ? eRect(left, bottom - corner, corner, corner) : eRect(),
+		(edges & 8) ? eRect(right - corner, bottom - corner, corner, corner) : eRect()
+	};
+
+	const int top_left = corners[0].empty() ? left : left + corner;
+	const int top_right = corners[1].empty() ? right : right - corner;
+	const int bottom_left = corners[2].empty() ? left : left + corner;
+	const int bottom_right = corners[3].empty() ? right : right - corner;
+
+	const eRect bands[3] = {
+		eRect(top_left, top, top_right - top_left, corner),
+		eRect(left, top + corner, area.width(), area.height() - 2 * corner),
+		eRect(bottom_left, bottom - corner, bottom_right - bottom_left, corner)
+	};
+
+	const float alpha = 1.0f - (color.a / 255.0f);
+	float red = color.r / 255.0f;
+	float green = color.g / 255.0f;
+	float blue = color.b / 255.0f;
+
+	if (!m_pixmap_surface) {
+		red *= alpha;
+		green *= alpha;
+		blue *= alpha;
+	}
+
+	static const std::vector<gRGB> no_gradient;
+
+	glEnable(GL_SCISSOR_TEST);
+
+	for (unsigned int i = 0; i < clip.rects.size(); ++i) {
+		const eRect visible = clip.rects[i] & area & eRect(0, 0, m_width, m_height);
+
+		if (visible.empty())
+			continue;
+
+		for (int j = 0; j < 4; ++j) {
+			const eRect draw = corners[j] & visible;
+
+			if (draw.empty())
+				continue;
+
+			setGlScissor(draw);
+
+			m_advanced_shader.drawAdvancedRect(
+				area.x(), area.y(), area.width(), area.height(),
+				radius, edges, no_gradient, 0, false,
+				alpha, color, 0, gRGB(), 0, true
+			);
+		}
+
+		glDisable(GL_BLEND);
+
+		for (int j = 0; j < 3; ++j) {
+			const eRect draw = bands[j] & visible;
+
+			if (draw.empty())
+				continue;
+
+			setGlScissor(draw);
+
+			m_basic_shader.drawRect(
+				draw.x(), draw.y(), draw.width(), draw.height(),
+				red, green, blue, alpha
+			);
+		}
+	}
+
+	glEnable(GL_BLEND);
+	glDisable(GL_SCISSOR_TEST);
+}
+
 void gEGLDC::executeRectangle(const gOpcode* op) {
 	// gDC::exec()'s own gOpcode::rectangle handling (grc.cpp) always resets
 	// m_border_width/m_radius/m_radius_edges/the gradient state after every
@@ -757,35 +843,42 @@ void gEGLDC::executeRectangle(const gOpcode* op) {
 		m_advanced_shader.setHardEdge(!rect_blend && !hole_aa);
 #endif
 		eDebug("[gEGLDC] rounded rect radius=%d edges=0x%x useNew=%d pixmap=%d replaceCoverage=%d bgAlpha=%u gradient=%u border=%d GL_BLEND=%d", m_radius, (unsigned)m_radius_edges, (int)op->parm.rectangle->useNew, (int)m_pixmap_surface, (int)replace_coverage, (unsigned)m_background_color_rgb.a, (unsigned)m_gradient_colors.size(), m_border_width, (int)glIsEnabled(GL_BLEND));
-		static int s_diag_count = 0;
-		const bool diag = s_diag_count < 12;
-		GLubyte diag_pre[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-		GLubyte diag_post[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-		const int diag_cx = std::max(0, std::min((int)m_width - 1, op->parm.rectangle->area.x() + m_current_offset.x() + op->parm.rectangle->area.width() / 2));
-		const int diag_cy = std::max(0, std::min((int)m_height - 1, op->parm.rectangle->area.y() + m_current_offset.y() + op->parm.rectangle->area.height() / 2));
-		if (diag) {
-			while (glGetError() != GL_NO_ERROR) {
+#if defined(HWDM7080) || defined(HWDM820)
+		if (replace_coverage && !m_pixmap_surface) {
+			eRect area = op->parm.rectangle->area;
+			area.moveBy(m_current_offset);
+
+			const gRegion clip = m_current_clip & area;
+
+			drawRoundedSolidRect(clip, area, m_radius, m_radius_edges, m_background_color_rgb);
+		} else
+#endif
+		{
+			for (unsigned int i = 0; i < m_current_clip.rects.size(); ++i) {
+				setGlScissor(m_current_clip.rects[i]);
+
+				m_advanced_shader.drawAdvancedRect(
+					op->parm.rectangle->area.x() + m_current_offset.x(),
+					op->parm.rectangle->area.y() + m_current_offset.y(),
+					op->parm.rectangle->area.width(),
+					op->parm.rectangle->area.height(),
+					m_radius,
+					m_radius_edges,
+					m_gradient_colors,
+					m_gradient_orientation,
+					m_gradient_alphablend > 0,
+					1.0f - (m_background_color_rgb.a / 255.0f),
+					m_background_color_rgb,
+					m_border_width,
+					m_border_color,
+					m_gradient_fullSize,
+					replace_coverage
+				);
 			}
-			glReadPixels(diag_cx, diag_cy, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, diag_pre);
-			glReadPixels(diag_cx, (int)m_height - 1 - diag_cy, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, diag_pre + 4);
 		}
-		for (unsigned int i = 0; i < m_current_clip.rects.size(); ++i) {
-			setGlScissor(m_current_clip.rects[i]);
-			m_advanced_shader.drawAdvancedRect(op->parm.rectangle->area.x() + m_current_offset.x(), op->parm.rectangle->area.y() + m_current_offset.y(), op->parm.rectangle->area.width(),
-											   op->parm.rectangle->area.height(), m_radius, m_radius_edges, m_gradient_colors, m_gradient_orientation, m_gradient_alphablend > 0,
-											   1.0f - (m_background_color_rgb.a / 255.0f), m_background_color_rgb, m_border_width, m_border_color, m_gradient_fullSize, replace_coverage);
-		}
+
 		if (replace_coverage)
 			setAlphaBlendMode(rect_blend);
-		if (diag) {
-			s_diag_count++;
-			const GLenum diag_err = glGetError();
-			glReadPixels(diag_cx, diag_cy, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, diag_post);
-			glReadPixels(diag_cx, (int)m_height - 1 - diag_cy, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, diag_post + 4);
-			eDebug("[gEGLDC] diag rect c=%d,%d size=%dx%d err=0x%x pre=%u,%u,%u,%u/%u,%u,%u,%u post=%u,%u,%u,%u/%u,%u,%u,%u", diag_cx, diag_cy, op->parm.rectangle->area.width(), op->parm.rectangle->area.height(), (unsigned)diag_err,
-				   diag_pre[0], diag_pre[1], diag_pre[2], diag_pre[3], diag_pre[4], diag_pre[5], diag_pre[6], diag_pre[7],
-				   diag_post[0], diag_post[1], diag_post[2], diag_post[3], diag_post[4], diag_post[5], diag_post[6], diag_post[7]);
-		}
 	} else {
 		float r = m_background_color_rgb.r / 255.0f;
 		float g = m_background_color_rgb.g / 255.0f;
