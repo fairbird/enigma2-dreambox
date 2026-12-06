@@ -167,7 +167,11 @@ static const char* fragment_shader_es2 = R"(#version 100
 	"#define DREAMNEXTGEN 1\n"
 #endif
 	R"(
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+#else
     precision mediump float;
+#endif
 
     varying vec2 v_pos;
 
