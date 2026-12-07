@@ -6,7 +6,7 @@ from Screens.Setup import Setup
 from Components.InputDevice import iInputDevices, iRcTypeControl
 from Components.Sources.StaticText import StaticText
 from Components.Sources.List import List
-from Components.config import config, ConfigYesNo, ConfigSelection
+from Components.config import ConfigSelection, ConfigYesNo, config, configfile, getConfigListEntry
 from Components.ConfigList import ConfigListScreen
 from Components.ActionMap import ActionMap, HelpableActionMap
 from Tools.Directories import resolveFilename, SCOPE_CURRENT_SKIN
@@ -414,6 +414,7 @@ class RemoteControlType(ConfigListScreen, Screen):
 		else:
 			config.plugins.remotecontroltype.rctype.value = int(self.rctype.value)
 			config.plugins.remotecontroltype.save()
+			configfile.save()
 			self.close()
 
 	def restoreOldSetting(self):
