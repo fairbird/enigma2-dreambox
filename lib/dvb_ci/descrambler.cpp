@@ -4,22 +4,23 @@
 #include <fcntl.h>
 #include <stdlib.h>
 #include <sys/ioctl.h>
-
 #include <lib/dvb_ci/descrambler.h>
-
 #include <lib/base/eerror.h>
 
-enum ca_descr_data_type {
+enum ca_descr_data_type
+{
 	CA_DATA_IV,
 	CA_DATA_KEY,
 };
 
-enum ca_descr_parity {
+enum ca_descr_parity
+{
 	CA_PARITY_EVEN,
 	CA_PARITY_ODD,
 };
 
-struct ca_descr_data {
+struct ca_descr_data
+{
 	unsigned int index;
 	enum ca_descr_parity parity;
 	enum ca_descr_data_type data_type;
@@ -27,7 +28,8 @@ struct ca_descr_data {
 	unsigned char *data;
 };
 
-struct vu_ca_descr_data {
+struct vu_ca_descr_data
+{
 	int slot_id;
 	int fix1; // = 0x6f7c
 	int demux_id;
@@ -49,14 +51,13 @@ struct vu_ca_descr_data {
 	int audio_pids[16];
 };
 
-
 #define CA_SET_DESCR_DATA _IOW('o', 137, struct ca_descr_data)
 
-int descrambler_set_key(int& desc_fd, eDVBCISlot *slot, int parity, unsigned char *data)
+int descrambler_set_key(int &desc_fd, eDVBCISlot *slot, int parity, unsigned char *data)
 {
 	bool vuIoctlSuccess = false;
-
-	if (slot->getTunerNum() > 7) // might be VU box with 2 FBC tuners -> try to use VU ioctl
+#ifdef DESCRAMBLER_VU
+	if (slot->getTunerNum() > 7 || slot->getTunerNum() == -1) // might be VU box with 2 FBC tuners or VU offline decryption -> try to use VU ioctl
 	{
 		struct vu_ca_descr_data d;
 
@@ -75,7 +76,7 @@ int descrambler_set_key(int& desc_fd, eDVBCISlot *slot, int parity, unsigned cha
 		memcpy(d.key, data, 16);
 		memcpy(d.iv, data + 16, 16);
 		d.audio_number = slot->getAudioNumber();
-		memcpy(d.audio_pids, slot->getAudioPids(), 16*4);
+		memcpy(d.audio_pids, slot->getAudioPids(), 16 * 4);
 
 		unsigned int ret = ioctl(slot->getFd(), 0x10, &d);
 		if (ret == 0)
@@ -86,7 +87,7 @@ int descrambler_set_key(int& desc_fd, eDVBCISlot *slot, int parity, unsigned cha
 		}
 		eDebug("[CI%d] descrambler_set_key vu ret %u", slot->getSlotID(), ret);
 	}
-
+#endif
 	if (!vuIoctlSuccess)
 	{
 		struct ca_descr_data d;
@@ -100,7 +101,8 @@ int descrambler_set_key(int& desc_fd, eDVBCISlot *slot, int parity, unsigned cha
 		d.length = 16;
 		d.data = data;
 
-		if (ioctl(desc_fd, CA_SET_DESCR_DATA, &d) == -1) {
+		if (ioctl(desc_fd, CA_SET_DESCR_DATA, &d) == -1)
+		{
 			eWarning("[CI%d descrambler] set key failed", slot->getSlotID());
 			return -1;
 		}
@@ -111,7 +113,8 @@ int descrambler_set_key(int& desc_fd, eDVBCISlot *slot, int parity, unsigned cha
 		d.length = 16;
 		d.data = data + 16;
 
-		if (ioctl(desc_fd, CA_SET_DESCR_DATA, &d) == -1) {
+		if (ioctl(desc_fd, CA_SET_DESCR_DATA, &d) == -1)
+		{
 			eWarning("[CI%d descrambler] set iv failed", slot->getSlotID());
 			return -1;
 		}
@@ -120,15 +123,15 @@ int descrambler_set_key(int& desc_fd, eDVBCISlot *slot, int parity, unsigned cha
 	return 0;
 }
 
-int descrambler_set_pid(int desc_fd, int index, int enable, int pid)
+int descrambler_set_pid(int desc_fd, eDVBCISlot *slot, int enable, int pid)
 {
-	struct ca_pid p;
+	struct ca_pid p = {};
 	unsigned int flags = 0x80;
-
+	eDebug("[CI descrambler]1 index: %x enable: %x pid: %x", slot->getSlotID(), enable, pid);
 	if (desc_fd < 0)
 		return -1;
 
-	if (index)
+	if (slot->getSlotID())
 		flags |= 0x40;
 
 	if (enable)
@@ -136,26 +139,37 @@ int descrambler_set_pid(int desc_fd, int index, int enable, int pid)
 
 	p.pid = pid;
 	p.index = flags;
-
-	if (ioctl(desc_fd, CA_SET_PID, &p) == -1) {
-		eWarning("[CI%d descrambler] set pid failed", index);
+	eDebug("[CI descrambler]2 index: %x enable: %x flags: %x pid: %x", slot->getSlotID(), enable, flags, pid);
+	if (ioctl(desc_fd, CA_SET_PID, &p) == -1)
+	{
+		if (slot->getDescramblingOptions() > 0)
+			return 0;
+		eWarning("[CI%d descrambler] set pid failed", slot->getSlotID());
 		return -1;
 	}
 
 	return 0;
 }
 
-int descrambler_init(int slot, uint8_t ca_demux_id)
+int descrambler_init(eDVBCISlot *slot, uint8_t ca_demux_id)
 {
 	int desc_fd;
 
-	std::string filename = "/dev/dvb/adapter0/ca" + std::to_string(ca_demux_id);
+#ifdef HWDM7080
+	// The DM7080 driver rejects CA_SET_PID on ca1 when another tuner is recording.
+	const int caDevice = 0;
+#else
+	const int caDevice = ca_demux_id + (slot->getDescramblingOptions() > 1 ? 1 : 0);
+#endif
+	const std::string filename = "/dev/dvb/adapter0/ca" + std::to_string(caDevice);
 
-	desc_fd = open(filename.c_str(), O_RDWR);
-	if (desc_fd == -1) {
-		eWarning("[CI%d descrambler] can not open %s", slot, filename.c_str());
+	desc_fd = open(filename.c_str(), O_RDWR | O_NONBLOCK | O_CLOEXEC);
+	if (desc_fd == -1)
+	{
+		eWarning("[CI%d descrambler] can not open %s", slot->getSlotID(), filename.c_str());
 	}
-	eDebug("[CI%d descrambler] using ca device %s", slot, filename.c_str());
+	else
+		eDebug("[CI%d descrambler] demux %d using ca device %s", slot->getSlotID(), ca_demux_id, filename.c_str());
 
 	return desc_fd;
 }
