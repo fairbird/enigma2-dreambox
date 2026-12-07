@@ -478,18 +478,7 @@ void gAdvancedShader::setHoleAA(int mode) {
 
 void gAdvancedShader::drawAdvancedRect(float x, float y, float width, float height, int radius, uint8_t edges, const std::vector<gRGB>& gradient_colors, uint8_t orientation, bool alphablend, float alpha,
 									   const gRGB& solid_color, int border_width, const gRGB& border_color, int gradient_full_size, bool replaceCoverage) {
-	static int s_err_budget = 40;
-	auto chk = [&](const char* stage) {
-		const GLenum e = glGetError();
-		if (e != GL_NO_ERROR && s_err_budget > 0) {
-			--s_err_budget;
-			eDebug("[gAdvancedShader] diag gl error 0x%x after %s (replace=%d radius=%d stops=%d)", (unsigned)e, stage, (int)replaceCoverage, radius, (int)gradient_colors.size());
-		}
-	};
-	while (glGetError() != GL_NO_ERROR) {
-	}
 	bind();
-	chk("bind");
 
 	glUniform4f(m_rect_size_location, x, y, width, height);
 	glUniform1f(m_radius_location, (float)radius);
@@ -535,11 +524,9 @@ void gAdvancedShader::drawAdvancedRect(float x, float y, float width, float heig
 
 	float vertices[6][2] = {{x, y}, {x, y + height}, {x + width, y}, {x + width, y}, {x, y + height}, {x + width, y + height}};
 
-	chk("uniforms");
 	bindVAO();
 	glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
-	glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(vertices), vertices);
-	chk("vbo");
+	gles::uploadDynamicVBO(sizeof(vertices), vertices);
 
 	if (replaceCoverage && m_coverage_pass_location >= 0) {
 		glEnable(GL_BLEND);
@@ -548,12 +535,10 @@ void gAdvancedShader::drawAdvancedRect(float x, float y, float width, float heig
 		glBlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_ALPHA);
 		glUniform1i(m_coverage_pass_location, 1);
 		glDrawArrays(GL_TRIANGLES, 0, 6);
-		chk("pass1");
 
 		glBlendFunc(GL_ONE, GL_ONE);
 		glUniform1i(m_coverage_pass_location, 2);
 		glDrawArrays(GL_TRIANGLES, 0, 6);
-		chk("pass2");
 
 		glUniform1i(m_coverage_pass_location, 0);
 		glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
@@ -562,7 +547,6 @@ void gAdvancedShader::drawAdvancedRect(float x, float y, float width, float heig
 		if (m_coverage_pass_location >= 0)
 			glUniform1i(m_coverage_pass_location, 0);
 		glDrawArrays(GL_TRIANGLES, 0, 6);
-		chk("draw");
 	}
 
 	unbindVAO();
