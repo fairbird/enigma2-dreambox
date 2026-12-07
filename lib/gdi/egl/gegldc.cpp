@@ -743,22 +743,39 @@ void gEGLDC::drawRoundedSolidRect(const gRegion& clip, const eRect& area, int ra
 		if (visible.empty())
 			continue;
 
-		for (int j = 0; j < 4; ++j) {
-			const eRect draw = corners[j] & visible;
+		glDisable(GL_BLEND);
+		setGlScissor(visible);
 
-			if (draw.empty())
+		auto corner_inset = [corner](int row) {
+			const float dy = (float)corner - ((float)row + 0.5f);
+			return (int)std::floor((float)corner - std::sqrt(std::max(0.0f, (float)(corner * corner) - dy * dy)) + 0.5f);
+		};
+
+		for (int j = 0; j < 4; ++j) {
+			if (corners[j].empty())
 				continue;
 
-			setGlScissor(draw);
+			const bool is_right = (j & 1) != 0;
+			const bool is_bottom = (j & 2) != 0;
 
-			m_advanced_shader.drawAdvancedRect(
-				area.x(), area.y(), area.width(), area.height(),
-				radius, edges, no_gradient, 0, false,
-				alpha, color, 0, gRGB(), 0, true
-			);
+			for (int row = 0; row < corner;) {
+				const int inset = corner_inset(row);
+				int run = 1;
+
+				while (row + run < corner && corner_inset(row + run) == inset)
+					++run;
+
+				const int x0 = is_right ? right - corner : left + inset;
+				const int x1 = is_right ? right - inset : left + corner;
+				const int y0 = is_bottom ? bottom - row - run : top + row;
+				const eRect span = eRect(x0, y0, x1 - x0, run) & visible;
+
+				if (!span.empty())
+					m_basic_shader.drawRect(span.x(), span.y(), span.width(), span.height(), red, green, blue, alpha);
+
+				row += run;
+			}
 		}
-
-		glDisable(GL_BLEND);
 
 		for (int j = 0; j < 3; ++j) {
 			const eRect draw = bands[j] & visible;
