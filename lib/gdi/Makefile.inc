@@ -15,6 +15,7 @@ gdi_libenigma_gdi_a_SOURCES = \
 	gdi/font.cpp \
 	gdi/font_arabic.cpp \
 	gdi/font_arabic.h \
+	gdi/ganimation.cpp \
 	gdi/gfont.cpp \
 	gdi/gfont_atlas.cpp \
 	gdi/glcddc.cpp \
@@ -40,6 +41,7 @@ gdiinclude_HEADERS = \
 	gdi/fb.h \
 	gdi/fblcd.h \
 	gdi/font.h \
+	gdi/ganimation.h \
 	gdi/gfont.h \
 	gdi/gfont_atlas.h \
 	gdi/glcddc.h \
@@ -61,6 +63,8 @@ if HAVE_EGL
 gdi_libenigma_gdi_a_SOURCES += \
 	gdi/egl/egl_config.cpp \
 	gdi/egl/egl_init.cpp \
+	gdi/egl/ganimationeffects.cpp \
+	gdi/egl/ganimationstyles.cpp \
 	gdi/egl/shader/gadvanced_shader.cpp \
 	gdi/egl/shader/gshader.cpp \
 	gdi/egl/shader/gtext_shader.cpp \
@@ -70,6 +74,8 @@ gdi_libenigma_gdi_a_SOURCES += \
 	gdi/egl/gtexture_manager.cpp
 gdiinclude_HEADERS += \
 	gdi/egl/egl_config.h \
+	gdi/egl/ganimationeffects.h \
+	gdi/egl/ganimationstyles.h \
 	gdi/egl/inative_window_provider.h \
 	gdi/egl/shader/gadvanced_shader.h \
 	gdi/egl/shader/gshader.h \
