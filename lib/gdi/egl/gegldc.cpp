@@ -793,7 +793,6 @@ void gEGLDC::drawRoundedSolidRect(const gRegion& clip, const eRect& area, int ra
 	}
 
 	glEnable(GL_BLEND);
-	glDisable(GL_SCISSOR_TEST);
 }
 
 void gEGLDC::executeRectangle(const gOpcode* op) {
