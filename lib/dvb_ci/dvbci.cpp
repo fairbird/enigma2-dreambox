@@ -1560,6 +1560,7 @@ eDVBCISlot::eDVBCISlot(eMainloop *context, int nr):
 	m_ca0_excluded = ca0_excluded;
 	snprintf(configStr, 255, "config.ci.%d.enabled", slotid);
 	bool enabled = eConfigManager::getConfigBoolValue(configStr, true);
+	m_alt_ca_handling = eSimpleConfig::getInt(configStr, 0);
 	if (enabled)
 	{
 		int bootDelay = eConfigManager::getConfigIntValue("config.cimisc.bootDelay");

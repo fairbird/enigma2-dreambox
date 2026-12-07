@@ -79,6 +79,7 @@ class eDVBCISlot: public iObject, public sigc::trackable
 	eMainloop *m_context;
 	int m_ciplus_routing_tunernum;
 	bool m_operator_profiles_disabled;
+	int m_alt_ca_handling;
 	bool m_ca0_excluded;
 	std::string m_ciplus_routing_input;
 	std::string m_ciplus_routing_ci_input;
