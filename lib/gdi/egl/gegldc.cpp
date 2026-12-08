@@ -3459,7 +3459,6 @@ void gEGLDC::drawCompactTexture(GLuint texture, const eRect& dest, float alpha, 
 	m_frame_stats.frame_copy_pixels += rectPixels(dest);
 }
 
-void gEGLDC::executeWindowAnimationOpcode(const gOpcode* op, bool show) {
 void gEGLDC::queueWindowAnimation(const gAnimationSpec& spec) {
 	gAnimationCompletionGuard completionGuard(spec.completion);
 	const gAnimationWindowSpec& window = spec.window;
@@ -3505,7 +3504,6 @@ void gEGLDC::queueWindowAnimation(const gAnimationSpec& spec) {
 			m_pending_window_animation.explicitStyle = explicitStyle;
 			if (e2eglTraceGlEnabled())
 				eDebug("[e2egl:animation] pending style=%d explicit=%d show=%d rect=%d,%d %dx%d", animation, explicitStyle, window.show, rect.x(), rect.y(), rect.width(), rect.height());
-			}
 		}
 	}
 }
