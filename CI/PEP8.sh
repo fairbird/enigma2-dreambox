@@ -31,7 +31,7 @@ git commit -m "PEP8 double aggressive E251 and E252"
 
 echo ""
 echo "PEP8 double aggressive E20 and E211"
-autopep8 . -a -a -j 0 --recursive --select=E20,E211 --in-place
+autopep8 . -a -a -j 0 --recursive --select=E203,E204,E211 --in-place
 git add -u
 git add *
 git commit -m "PEP8 double aggressive E20 and E211"
