@@ -1925,7 +1925,8 @@ void gEGLDC::executeFill(const gOpcode* op) {
 	area.moveBy(m_current_offset);
 	gRegion clip = m_current_clip & area;
 
-	drawRegion(clip, m_foreground_color_rgb);
+	const bool blend = colorAlpha(m_foreground_color_rgb) < 1.0f;
+	drawRegion(clip, m_foreground_color_rgb, blend);
 }
 
 void gEGLDC::executeFillRegion(const gOpcode* op) {
@@ -1933,7 +1934,8 @@ void gEGLDC::executeFillRegion(const gOpcode* op) {
 	region.moveBy(m_current_offset);
 	gRegion clip = m_current_clip & region;
 
-	drawRegion(clip, m_foreground_color_rgb);
+	const bool blend = colorAlpha(m_foreground_color_rgb) < 1.0f;
+	drawRegion(clip, m_foreground_color_rgb, blend);
 }
 
 void gEGLDC::executeRectangle(const gOpcode* op) {
@@ -2291,7 +2293,8 @@ void gEGLDC::executeBlit(const gOpcode* opcode) {
 
 void gEGLDC::fillTextBackground(const gRegion& clip) {
 	flushTextBatchIfOverlaps(clip, textFlushFill);
-	drawRegion(clip, m_foreground_color_rgb);
+	const bool blend = colorAlpha(m_foreground_color_rgb) < 1.0f;
+	drawRegion(clip, m_foreground_color_rgb, blend);
 }
 
 void gEGLDC::drawPixmap(gPixmap* pixmap, const eRect& pos, int flags) {
@@ -3047,7 +3050,7 @@ bool gEGLDC::presentSceneFramebuffer() {
 	glClear(GL_COLOR_BUFFER_BIT);
 	if (m_scene_frame_valid) {
 		const eRect full_frame(0, 0, m_width, m_height);
-		drawCopiedFrameTexture(m_scene_frame_texture, full_frame, full_frame, 1.0f, false);
+		drawCopiedFrameTexture(m_scene_frame_texture, full_frame, full_frame, 1.0f, false, true);
 	}
 	glDisable(GL_BLEND);
 #ifdef HAVE_DREAMBCM_EGL
@@ -3231,7 +3234,7 @@ void gEGLDC::copiedTextureSize(GLuint texture, int& width, int& height) const {
 	}
 }
 
-void gEGLDC::drawCopiedFrameTexture(GLuint texture, const eRect& dest, const eRect& source, float alpha, bool blend) {
+void gEGLDC::drawCopiedFrameTexture(GLuint texture, const eRect& dest, const eRect& source, float alpha, bool blend, bool sourcePremultiplied) {
 	e2eglScopedTimer timer(m_frame_stats.copy_us);
 	if (!texture || dest.empty() || source.empty())
 		return;
@@ -3264,7 +3267,9 @@ void gEGLDC::drawCopiedFrameTexture(GLuint texture, const eRect& dest, const eRe
 		glDisable(GL_BLEND);
 	}
 
-	m_texture_shader.drawTexture(dest.x(), dest.y(), dest.width(), dest.height(), texture, clampFloat(alpha, 0.0f, 1.0f), 0.0f, 0, u0, v0, u1, v1, false);
+	m_texture_shader.drawTexture(dest.x(), dest.y(), dest.width(), dest.height(), texture,
+		clampFloat(alpha, 0.0f, 1.0f), 0.0f, 0, u0, v0, u1, v1,
+		0, false, 0.0f, 0.0f, -1.0f, -1.0f, false, 0, 1.0f, sourcePremultiplied);
 	++m_frame_stats.frame_copy_draws;
 	m_frame_stats.frame_copy_pixels += rectPixels(dest);
 }
