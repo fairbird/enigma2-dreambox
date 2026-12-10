@@ -1961,7 +1961,9 @@ void gEGLDC::executeRectangle(const gOpcode* op) {
 	glEnable(GL_SCISSOR_TEST);
 
 	if (m_border_width > 0) {
-		const bool blend_border = op->parm.rectangle->useNew || m_radius > 0 || (!m_gradient_colors.empty() && m_gradient_alphablend);
+		const bool blend_border = op->parm.rectangle->useNew || m_radius > 0 ||
+			(!m_gradient_colors.empty() && m_gradient_alphablend) ||
+			colorAlpha(m_background_color_rgb) < 1.0f || colorAlpha(m_border_color) < 1.0f;
 		if (blend_border) {
 			glEnable(GL_BLEND);
 			glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
@@ -1983,8 +1985,9 @@ void gEGLDC::executeRectangle(const gOpcode* op) {
 	}
 
 	if (m_radius > 0 || m_gradient_colors.size() > 0) {
-		const bool replaceCoverage = m_radius > 0 && !op->parm.rectangle->useNew && (m_gradient_colors.empty() || !m_gradient_alphablend);
-		const bool blend_rect = !replaceCoverage && (op->parm.rectangle->useNew || (m_gradient_colors.size() > 0 && m_gradient_alphablend));
+		const bool alpha_fill = colorAlpha(m_background_color_rgb) < 1.0f;
+		const bool replaceCoverage = m_radius > 0 && !alpha_fill && !op->parm.rectangle->useNew && (m_gradient_colors.empty() || !m_gradient_alphablend);
+		const bool blend_rect = !replaceCoverage && (op->parm.rectangle->useNew || alpha_fill || (m_gradient_colors.size() > 0 && m_gradient_alphablend));
 		if (blend_rect) {
 			glEnable(GL_BLEND);
 			glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
@@ -2009,7 +2012,7 @@ void gEGLDC::executeRectangle(const gOpcode* op) {
 		if (blend_rect)
 			glDisable(GL_BLEND);
 	} else {
-		const bool blend_rect = op->parm.rectangle->useNew;
+		const bool blend_rect = op->parm.rectangle->useNew || colorAlpha(m_background_color_rgb) < 1.0f;
 		if (blend_rect) {
 			glEnable(GL_BLEND);
 			glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
@@ -2242,7 +2245,7 @@ void gEGLDC::executeBlit(const gOpcode* opcode) {
 
 	++m_frame_stats.blit_ops;
 
-	bool enable_blend = (flags & gPixmap::blitAlphaBlend) || m_radius > 0;
+	bool enable_blend = (flags & (gPixmap::blitAlphaBlend | gPixmap::blitAlphaTest)) || m_radius > 0;
 	if (enable_blend) {
 		glEnable(GL_BLEND);
 		glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
@@ -2348,7 +2351,7 @@ void gEGLDC::drawPixmap(gPixmap* pixmap, const eRect& pos, int flags) {
 	const float v1 = (float)srcarea.bottom() / (float)src_size.height();
 	const bool luma_texture = pixmap->surface->bpp == 8 && !pixmap->surface->clut.data;
 
-	const bool blend = flags & gPixmap::blitAlphaBlend;
+	const bool blend = flags & (gPixmap::blitAlphaBlend | gPixmap::blitAlphaTest);
 	if (blend) {
 		glEnable(GL_BLEND);
 		glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
