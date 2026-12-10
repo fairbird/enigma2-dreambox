@@ -135,7 +135,13 @@ int eLabel::event(int event, void* data, void* data2) {
 			// build render flags
 			int flags = buildFlags();
 
-			if (isGradientSet() || m_blend || contentCapturing)
+			const gRGB foregroundColor = m_have_foreground_color ?
+				m_foreground_color : style->getColor(eWindowStyleSkinned::colForeground);
+
+			if (isGradientSet() || m_blend || contentCapturing ||
+				foregroundColor.a ||
+				(m_have_shadow_color && m_shadow_color.a) ||
+				m_text_border_color.a)
 				flags |= gPainter::RT_BLEND;
 
 			int posX = m_padding.x();
