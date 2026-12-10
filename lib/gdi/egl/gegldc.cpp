@@ -1986,7 +1986,7 @@ void gEGLDC::executeRectangle(const gOpcode* op) {
 
 	if (m_radius > 0 || m_gradient_colors.size() > 0) {
 		const bool alpha_fill = colorAlpha(m_background_color_rgb) < 1.0f;
-		const bool replaceCoverage = m_radius > 0 && !alpha_fill && !op->parm.rectangle->useNew && (m_gradient_colors.empty() || !m_gradient_alphablend);
+		const bool replaceCoverage = m_radius > 0 && !op->parm.rectangle->useNew && (m_gradient_colors.empty() || !m_gradient_alphablend);
 		const bool blend_rect = !replaceCoverage && (op->parm.rectangle->useNew || alpha_fill || (m_gradient_colors.size() > 0 && m_gradient_alphablend));
 		if (blend_rect) {
 			glEnable(GL_BLEND);
