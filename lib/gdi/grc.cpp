@@ -1321,8 +1321,12 @@ void gDC::exec(const gOpcode *o)
 		}
 		else
 			clip = m_current_clip;
-		if (!o->parm.blit->pixmap->surface->transparent)
-			o->parm.blit->flags &=~(gPixmap::blitAlphaTest|gPixmap::blitAlphaBlend);
+		if (m_pixmap->surface->bpp == 32 &&
+			(o->parm.blit->flags & gPixmap::blitAlphaTest))
+		{
+			o->parm.blit->flags &= ~gPixmap::blitAlphaTest;
+			o->parm.blit->flags |= gPixmap::blitAlphaBlend;
+		}
 		m_pixmap->blit(*o->parm.blit->pixmap, o->parm.blit->position, clip, m_radius, m_radius_edges, o->parm.blit->flags);
 #ifdef GFX_DEBUG_DRAWRECT
 		if(m_radius)

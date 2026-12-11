@@ -139,9 +139,10 @@ int eLabel::event(int event, void* data, void* data2) {
 				m_foreground_color : style->getColor(eWindowStyleSkinned::colForeground);
 
 			if (isGradientSet() || m_blend || contentCapturing ||
-				foregroundColor.a ||
-				(m_have_shadow_color && m_shadow_color.a) ||
-				m_text_border_color.a)
+				(dc && dc->isHardwareAccelerated() &&
+					(foregroundColor.a ||
+					 (m_have_shadow_color && m_shadow_color.a) ||
+					 m_text_border_color.a)))
 				flags |= gPainter::RT_BLEND;
 
 			int posX = m_padding.x();
