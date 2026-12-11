@@ -900,10 +900,12 @@ class NimSelection(Screen, ProtectedScreen):
 				if (not nim.empty or nim.isMultiType()) and nim.isSupported():
 					self.session.openWithCallback(boundFunction(self.NimSetupCB, self["nimlist"].getIndex()), self.resultclass, nim.slot)
 
-	def NimSetupCB(self, index=None):
+	def NimSetupCB(self, index=None, recursive=False):
 		self.checkFBCLinks()
 		self.loadFBCLinks()
 		self.updateList(index)
+		if recursive:
+			self.close(True)
 
 	def showNim(self, nim):
 		# DM7080 can report six demodulators but only provides five frontend inputs.
