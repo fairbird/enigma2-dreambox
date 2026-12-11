@@ -662,7 +662,7 @@ class QuickSubtitlesConfigMenu(ConfigListScreen, Screen):
 				self.getConfigMenuItem("subtitle_bad_timing_delay"),
 				self.getConfigMenuItem("subtitle_noPTSrecordingdelay")
 			])
-		else: # pango
+		else:  # pango
 			menu.extend([
 				self.getConfigMenuItem("pango_subtitles_delay"),
 				self.getConfigMenuItem("pango_subtitle_colors"),
