@@ -1451,7 +1451,7 @@ void eTextPara::blit(gDC &dc, const ePoint &offset, const gRGB &cbackground, con
 							{
 								register int b=(*s++)>>4;
 								if(b)
-									*td=lookup32[b] | 0xFF000000;
+									*td = lookup32[b];
 								++td;
 							}
 							s += extra_source_stride;
