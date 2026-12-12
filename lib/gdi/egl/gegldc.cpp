@@ -3060,7 +3060,7 @@ bool gEGLDC::presentSceneFramebuffer() {
 	glClear(GL_COLOR_BUFFER_BIT);
 	if (m_scene_frame_valid) {
 		const eRect full_frame(0, 0, m_width, m_height);
-		drawCopiedFrameTexture(m_scene_frame_texture, full_frame, full_frame, 1.0f, false, true);
+		drawCopiedFrameTexture(m_scene_frame_texture, full_frame, full_frame, 1.0f, false);
 	}
 	glDisable(GL_BLEND);
 #ifdef HAVE_DREAMBCM_EGL
