@@ -71,7 +71,6 @@ dvbinclude_HEADERS = \
 	dvb/filepush.h \
 	dvb/frontend.h \
 	dvb/frontendparms.h \
-	dvb/hevc_hdr_parser.h \
 	dvb/idemux.h \
 	dvb/idvb.h \
 	dvb/isection.h \
