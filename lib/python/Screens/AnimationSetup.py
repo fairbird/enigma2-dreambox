@@ -8,7 +8,7 @@ from Components.SystemInfo import BoxInfo
 from Components.Sources.StaticText import StaticText
 from Screens.MessageBox import MessageBox
 from Screens.Screen import Screen
-from Screens.Setup import Setup
+from Screens.Setup import Setup, SetupSummary
 
 
 def hasE2EGLAnimations():
@@ -188,6 +188,9 @@ class AnimationSetup(Setup):
 		self.addSaveNotifier(applyAnimationSettings)
 		self.onClose.append(applyAnimationSettings)
 
+	def createSummary(self):
+		return AnimationSetupSummary
+
 	def changedEntry(self):
 		Setup.changedEntry(self)
 		if self.getCurrentItem() in ANIMATION_CONFIGS:
@@ -244,6 +247,19 @@ class AnimationSetup(Setup):
 		self.__dict__.pop("hide", None)
 		self.instance.setAnimationStyle(-1)
 		applyAnimationSettings()
+
+
+class AnimationSetupSummary(SetupSummary):
+	def __init__(self, session, parent):
+		SetupSummary.__init__(self, session, parent)
+		self["SetupTitle"] = StaticText(parent.getTitle())
+		self["SetupEntry"] = StaticText()
+		self["SetupValue"] = StaticText()
+
+	def selectionChanged(self):
+		SetupSummary.selectionChanged(self)
+		self["SetupEntry"].text = self.parent.getCurrentEntry()
+		self["SetupValue"].text = self.parent.getCurrentValue()
 
 
 class PreviewMessage(Screen):
