@@ -143,16 +143,11 @@ RESULT eDVBDemux::createPESReader(eMainloop *context, ePtr<iDVBPESReader> &reade
 	return res;
 }
 
-RESULT eDVBDemux::createTSRecorder(ePtr<iDVBTSRecorder> &recorder, unsigned int packetsize, bool streaming, bool sync_mode, bool is_streaming_output)
+RESULT eDVBDemux::createTSRecorder(ePtr<iDVBTSRecorder> &recorder, unsigned int packetsize, bool streaming)
 {
 	if (m_dvr_busy)
 		return -EBUSY;
-	// Note: scrambled thread selection is now done via setDescrambler()
-	// If streaming=true, use eDVBRecordStreamThread, else use eDVBRecordScrambledThread
-	// (which supports descrambling when a descrambler is attached)
-	// sync_mode=true for Live-TV (DVR device), false for recording (file)
-	// is_streaming_output=true when target is a socket (encrypted streaming)
-	recorder = new eDVBTSRecorder(this, packetsize, streaming, sync_mode, is_streaming_output);
+	recorder = new eDVBTSRecorder(this, packetsize, streaming);
 	return 0;
 }
 
@@ -436,7 +431,6 @@ eDVBRecordFileThread::eDVBRecordFileThread(int packetsize, int bufferCount, int 
 	 m_current_offset(0),
 	 m_fd_dest(-1),
 	 m_sync_mode(sync_mode),
-	 m_discard_on_timeout(false),
 	 m_aio(bufferCount),
 	 m_current_buffer(m_aio.begin()),
 	 m_buffer_use_histogram(bufferCount+1, 0)
@@ -490,13 +484,6 @@ int eDVBRecordFileThread::getFirstPTS(pts_t &pts)
 static bool isTransientAioError(int err)
 {
 	return err == ENOMEM || err == EAGAIN;
-}
-
-void eDVBRecordFileThread::AsyncIO::countShortWrite(int* short_write_count)
-{
-	if (short_write_count && !short_written)
-		++(*short_write_count);
-	short_written = true;
 }
 
 int eDVBRecordFileThread::AsyncIO::wait(const std::atomic<int>* stop_flag, int* short_write_count)
@@ -625,24 +612,10 @@ int eDVBRecordFileThread::AsyncIO::cancel(int fd)
 	if (r <= 0)
 		return r; // Either no need to cancel, or error return
 	eDebug("[eDVBRecordFileThread] cancelling");
-	// The worst result of all parts: error, not cancelled, cancelled, all done
-	int ret = AIO_ALLDONE;
-	for (auto& aio : parts)
-	{
-		if (aio.aio_buf == NULL)
-			continue;
-		int res = aio_cancel(fd, &aio);
-		if (res < 0)
-			ret = -1;
-		else if (ret >= 0 && res == AIO_NOTCANCELED)
-			ret = AIO_NOTCANCELED;
-		else if (ret == AIO_ALLDONE && res == AIO_CANCELED)
-			ret = AIO_CANCELED;
-	}
-	return ret;
+	return aio_cancel(fd, &aio);
 }
 
-int eDVBRecordFileThread::AsyncIO::pollPart(struct aiocb& aio, int* short_write_count)
+int eDVBRecordFileThread::AsyncIO::poll(int* short_write_count)
 {
 	if (aio.aio_buf == NULL)
 		return 0;
@@ -656,7 +629,8 @@ int eDVBRecordFileThread::AsyncIO::pollPart(struct aiocb& aio, int* short_write_
 
 	if (r >= 0 && (size_t)r != aio.aio_nbytes)
 	{ // short write
-		countShortWrite(short_write_count);
+		if (short_write_count)
+			++(*short_write_count);
 #ifdef GLIBC_64BIT_TIME_FLAGS
 		eDebug("[eDVBRecordFileThread] short write: %d of bytes %d written -> retry", r, aio.aio_nbytes);
 #else
@@ -693,72 +667,22 @@ int eDVBRecordFileThread::AsyncIO::pollPart(struct aiocb& aio, int* short_write_
 	return 0;
 }
 
-int eDVBRecordFileThread::AsyncIO::poll(int* short_write_count)
+int eDVBRecordFileThread::AsyncIO::start(int fd, off_t offset, size_t nbytes, void* buffer)
 {
-	int ret = 0;
-	for (auto& aio : parts)
+	if (aio.aio_buf != NULL)
 	{
-		int r = pollPart(aio, short_write_count);
-		if (r < 0)
-			return r;
-		if (r > 0)
-			ret = 1;
+		errno = EBUSY;
+		return -1;
 	}
-	return ret;
-}
-
-int eDVBRecordFileThread::AsyncIO::start(int fd, off_t offset, size_t nbytes, unsigned char* data, size_t chunk)
-{
-	for (const auto& aio : parts)
-	{
-		if (aio.aio_buf != NULL)
-		{
-			errno = EBUSY;
-			return -1;
-		}
-	}
-	size_t count = (chunk && nbytes > chunk) ? (nbytes + chunk - 1) / chunk : 1;
-	parts.resize(count);
-	short_written = false;
-	size_t done = 0;
-	for (size_t i = 0; i < count; ++i)
-	{
-		struct aiocb& aio = parts[i];
-		size_t len = (count > 1 && nbytes - done > chunk) ? chunk : nbytes - done;
-		memset(&aio, 0, sizeof(struct aiocb)); // Documentation says "zero it before call".
-		aio.aio_fildes = fd;
-		aio.aio_nbytes = len;
-		aio.aio_offset = offset + done;   // Offset can be omitted with O_APPEND
-		aio.aio_buf = data + done;
-		if (aio_write(&aio) < 0)
-		{
-			// Not queued, nothing to wait for; earlier parts stay queued
-			for (size_t j = i; j < count; ++j)
-				parts[j].aio_buf = NULL;
-			if (i == 0)
-				return -1;
-			if (isTransientAioError(errno))
-				eWarning("[eDVBRecordFileThread] aio_write failed: %m - dropping %zu bytes", nbytes - done);
-			else
-				eWarning("[eDVBRecordFileThread] aio_write failed: %m - %zu bytes not written", nbytes - done);
-			return 0;
-		}
-		done += len;
-	}
-	return 0;
-}
-
-void eDVBRecordFileThread::updateWriteChunk()
-{
-	struct stat st = {};
-	bool dvr = m_serviceDescrambler && m_fd_dest >= 0 && fstat(m_fd_dest, &st) == 0 && S_ISCHR(st.st_mode);
-	size_t chunk = dvr ? (MAX_DVR_WRITE / m_packet_size) * m_packet_size : 0;
-	if (chunk != m_write_chunk.load())
-	{
-		m_write_chunk.store(chunk);
-		if (chunk)
-			eDebug("[eDVBRecordFileThread] writing descrambled data to the DVR in parts of %zu bytes", chunk);
-	}
+	memset(&aio, 0, sizeof(struct aiocb)); // Documentation says "zero it before call".
+	aio.aio_fildes = fd;
+	aio.aio_nbytes = nbytes;
+	aio.aio_offset = offset;   // Offset can be omitted with O_APPEND
+	aio.aio_buf = buffer;
+	int result = aio_write(&aio);
+	if (result < 0)
+		aio.aio_buf = NULL;
+	return result;
 }
 
 // AIO write mode detection: locked after verification for entire session.
@@ -775,10 +699,7 @@ int eDVBRecordFileThread::asyncWrite(int len)
 	suseconds_t diff;
 	gettimeofday(&starttime, NULL);
 #endif
-	// Only call parseData here if no descrambler is set.
-	// When a descrambler is active, eDVBRecordScrambledThread::writeData()
-	// calls parseData AFTER descrambling to ensure we parse clear data.
-	if (!getProtocol() && !m_serviceDescrambler)
+	if (!getProtocol())
 	{
 		int parse_result = m_ts_parser.parseData(m_current_offset, m_buffer, len);
 		if (parse_result == -2)
@@ -795,7 +716,7 @@ int eDVBRecordFileThread::asyncWrite(int len)
 	gettimeofday(&starttime, NULL);
 #endif
 
-	int r = m_current_buffer->start(m_fd_dest, m_current_offset, len, m_buffer, m_write_chunk.load());
+	int r = m_current_buffer->start(m_fd_dest, m_current_offset, len, m_buffer);
 	if (r < 0)
 	{
 		if (isTransientAioError(errno))
@@ -894,18 +815,15 @@ int eDVBRecordFileThread::writeData(int len)
 		// Only call parseData here if no descrambler is set.
 		// When a descrambler is active, eDVBRecordScrambledThread::writeData()
 		// calls parseData AFTER descrambling to ensure we parse clear data.
-		if (!getProtocol() && !m_serviceDescrambler)
+		if (!getProtocol())
 		{
 			m_ts_parser.parseData(m_current_offset, m_buffer, len);
 		}
 
-		const size_t chunk = m_write_chunk.load();
 		int written = 0;
 		while (written < len)
 		{
 			size_t count = len - written;
-			if (chunk && count > chunk)
-				count = chunk;
 			ssize_t w = ::write(m_fd_dest, m_buffer + written, count);
 			if (w > 0)
 			{
@@ -934,25 +852,6 @@ int eDVBRecordFileThread::writeData(int len)
 	}
 	else
 	{
-		// Asynchronous write mode - better performance with buffer rotation
-		// When DVR is busy (e.g. CW loss), skip write to prevent 5s blocking
-		if (m_discard_on_timeout)
-		{
-			AsyncIOvector::iterator next_it = m_current_buffer;
-			++next_it;
-			if (next_it == m_aio.end())
-				next_it = m_aio.begin();
-
-			if (next_it->poll() > 0)
-			{
-				// Next slot still has pending AIO - DVR is busy
-				// Discard data instead of blocking in wait()
-				++m_busy_discard_count;
-				if (m_busy_discard_count <= 20 || m_busy_discard_count % 100 == 0)
-					eWarning("[eDVBRecordFileThread] DVR busy - discarded %d bytes (#%u)", len, m_busy_discard_count);
-				return len;
-			}
-		}
 		len = asyncWrite(len);
 		if (len < 0)
 		{
@@ -1152,106 +1051,9 @@ void eDVBRecordStreamThread::flush()
 	eDVBRecordFileThread::flush();
 }
 
-eDVBRecordScrambledThread::eDVBRecordScrambledThread(int packetsize, int buffersize, bool sync_mode, bool is_streaming) :
-	eDVBRecordStreamThread(packetsize, buffersize, sync_mode),
-	m_first_data_written(false),
-	m_is_streaming(is_streaming)
-{
-	pthread_mutex_init(&m_data_ready_mutex, NULL);
-	pthread_cond_init(&m_data_ready_cond, NULL);
-	// Note: s_aio_state may override sync_mode at runtime in writeData()
-	const char* mode = sync_mode ? "sync" : (s_aio_state == 0 ? "sync (AIO unavailable)" : "async");
-	eDebug("[eDVBRecordScrambledThread] %s allocated %zu buffers of %zu kB (streaming=%d)",
-		mode, m_aio.size(), m_buffersize>>10, is_streaming);
-}
-
-eDVBRecordScrambledThread::~eDVBRecordScrambledThread()
-{
-	pthread_cond_destroy(&m_data_ready_cond);
-	pthread_mutex_destroy(&m_data_ready_mutex);
-}
-
-void eDVBRecordScrambledThread::resetFirstDataFlag()
-{
-	pthread_mutex_lock(&m_data_ready_mutex);
-	m_first_data_written = false;
-	pthread_mutex_unlock(&m_data_ready_mutex);
-}
-
-bool eDVBRecordScrambledThread::waitForFirstData(int timeout_ms)
-{
-	struct timespec ts;
-	clock_gettime(CLOCK_REALTIME, &ts);
-	ts.tv_sec += timeout_ms / 1000;
-	ts.tv_nsec += (timeout_ms % 1000) * 1000000;
-	if (ts.tv_nsec >= 1000000000) {
-		ts.tv_sec++;
-		ts.tv_nsec -= 1000000000;
-	}
-
-	// Wait for DVR data (thread-safe)
-	pthread_mutex_lock(&m_data_ready_mutex);
-	while (!m_first_data_written)
-	{
-		int ret = pthread_cond_timedwait(&m_data_ready_cond, &m_data_ready_mutex, &ts);
-		if (ret == ETIMEDOUT)
-		{
-			eDebug("[eDVBRecordScrambledThread] waitForFirstData: DVR timeout after %dms", timeout_ms);
-			pthread_mutex_unlock(&m_data_ready_mutex);
-			return false;
-		}
-	}
-	pthread_mutex_unlock(&m_data_ready_mutex);
-	eDebug("[eDVBRecordScrambledThread] waitForFirstData: DVR data ready");
-
-	return true;
-}
-
-int eDVBRecordScrambledThread::writeData(int len)
-{
-	// Descramble if we have a descrambler - ignore return value
-	// This allows CI+, StreamRelay and FTA to pass through unchanged
-	// (data is already clear or hardware-descrambled)
-	// For SoftCSA: descrambles in-place when CW available,
-	// passes through encrypted when no CW (may cause artifacts at channel start)
-	if (m_serviceDescrambler)
-	{
-		m_serviceDescrambler->descramble(m_buffer, len);
-
-		// Parse AFTER descrambling for correct Access Points (.ap files)
-		if (!getProtocol())
-			m_ts_parser.parseData(m_current_offset, m_buffer, len);
-	}
-
-	// Call the appropriate parent writeData based on target type:
-	// - Streaming (socket): use eDVBRecordStreamThread::writeData() for proper socket handling
-	// - Recording (file): use eDVBRecordFileThread::writeData() for file I/O
-	int ret;
-	if (m_is_streaming)
-		ret = eDVBRecordStreamThread::writeData(len);
-	else
-		ret = eDVBRecordFileThread::writeData(len);
-
-	// Signal first data written (for decoder sync)
-	if (ret > 0 && !m_first_data_written)
-	{
-		pthread_mutex_lock(&m_data_ready_mutex);
-		if (!m_first_data_written)
-		{
-			m_first_data_written = true;
-			eDebug("[eDVBRecordScrambledThread] First data written (%d bytes), signaling", ret);
-			pthread_cond_signal(&m_data_ready_cond);
-		}
-		pthread_mutex_unlock(&m_data_ready_mutex);
-	}
-
-	return ret;
-}
-
-
 DEFINE_REF(eDVBTSRecorder);
 
-eDVBTSRecorder::eDVBTSRecorder(eDVBDemux *demux, int packetsize, bool streaming, bool sync_mode, bool is_streaming_output):
+eDVBTSRecorder::eDVBTSRecorder(eDVBDemux *demux, int packetsize, bool streaming):
 	m_demux(demux),
 	m_running(0),
 	m_target_fd(-1),
@@ -1259,15 +1061,11 @@ eDVBTSRecorder::eDVBTSRecorder(eDVBDemux *demux, int packetsize, bool streaming,
 	m_ram_mode(false)
 {
 	if (streaming)
-		// For streaming: use StreamThread for FTA (no descrambling needed)
-		// Encrypted streams use streaming=false and get ScrambledThread
 		m_thread = new eDVBRecordStreamThread(packetsize);
 	else
-		// Use ScrambledThread for file recording - supports optional descrambling
 		// sync_mode forced if AIO short writes were detected in a previous channel
 		// is_streaming_output=true when target is a socket (streaming encrypted channels)
-		m_thread = new eDVBRecordScrambledThread(packetsize,
-			-1, s_aio_sync_fallback || sync_mode, is_streaming_output);
+		m_thread = new eDVBRecordFileThread(packetsize, recordingBufferCount, -1, s_aio_sync_fallback);
 	CONNECT(m_thread->m_event, eDVBTSRecorder::filepushEvent);
 }
 
@@ -1536,24 +1334,6 @@ void eDVBTSRecorder::filepushEvent(int event)
 		m_event(eventStreamCorrupt);
 		break;
 	}
-}
-
-RESULT eDVBTSRecorder::setDescrambler(ePtr<iServiceScrambled> serviceDescrambler)
-{
-	m_thread->setDescrambler(serviceDescrambler);
-	return 0;
-}
-
-void eDVBTSRecorder::setDiscardOnTimeout(bool discard)
-{
-	m_thread->setDiscardOnTimeout(discard);
-}
-
-bool eDVBTSRecorder::waitForFirstData(int timeout_ms)
-{
-	// Delegate to thread - only ScrambledThread actually implements waiting
-	// Other thread types return immediately via base class default
-	return m_thread->waitForFirstData(timeout_ms);
 }
 
 void eDVBTSRecorder::setMinWrite(size_t size)

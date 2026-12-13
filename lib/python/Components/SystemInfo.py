@@ -12,7 +12,7 @@ from re import fullmatch, search
 from sys import version as pyversion
 from time import localtime, strftime
 
-from enigma import eAVControl, Misc_Options, eDVBCIInterfaces, eDVBResourceManager, eGetEnigmaDebugLvl, eDVBCSAEngine, getGraphicsInfo
+from enigma import eAVControl, Misc_Options, eDVBCIInterfaces, eDVBResourceManager, eGetEnigmaDebugLvl, getGraphicsInfo
 
 from Tools.Directories import SCOPE_PLUGINS, SCOPE_LIBDIR, SCOPE_SKIN, fileCheck, fileReadLine, fileReadLines, resolveFilename, fileExists, fileHas, fileReadLine, pathExists, isPluginInstalled
 from Tools.MultiBoot import MultiBoot
@@ -660,7 +660,6 @@ BoxInfo.setItem("HasHDMIinPiP", BoxInfo.getItem("HasHDMIin") and BRAND != "dream
 BoxInfo.setItem("HaveCISSL", fileCheck("/etc/ssl/certs/customer.pem") and fileCheck("/etc/ssl/certs/device.pem"))
 BoxInfo.setItem("HaveID", fileCheck("/etc/.id"))
 BoxInfo.setItem("HAVEINITCAM", hasInitCam())
-BoxInfo.setItem("HasSoftCSA", eDVBCSAEngine.isAvailable() or eDVBCSAEngine.isDisabled())
 BoxInfo.setItem("DreamBoxDVI", MODEL in ("dm8000", "dm800"))
 BoxInfo.setItem("VFDSymbol", BoxInfo.getItem("vfdsymbol"))
 BoxInfo.setItem("HasHDMI-CEC", BoxInfo.getItem("hdmi") and fileExists("/usr/lib/enigma2/python/Screens/HDMICEC.pyc") and (fileExists("/dev/cec0") or fileExists("/dev/cec") or fileExists("/dev/hdmi_cec") or fileExists("/dev/misc/hdmi_cec0")))

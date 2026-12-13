@@ -1756,26 +1756,6 @@ def InitUsageConfig():
 	config.mediaplayer.useAlternateUserAgent = ConfigYesNo(default=False)
 	config.mediaplayer.alternateUserAgent = ConfigText(default="")
 
-	config.softcsa = ConfigSubsection()
-	config.softcsa.enabled = ConfigYesNo(default=True)
-	config.softcsa.decoderRelease = ConfigSelection(default=2, choices=[
-			(0, _("Quick")),
-			(1, _("Normal")),
-			(2, _("Aggressive"))
-	])
-	config.softcsa.syncMode = ConfigSelection(default=0, choices=[
-			(0, _("Automatic")),
-			(1, _("Synchronous"))
-	])
-	config.softcsa.waitForDataTimeout = ConfigSelection(
-		default=0,
-		choices=[(0, _("Disabled"))] + [(x, _("%d ms") % x) for x in range(100, 2001, 100)]
-	)
-	config.softcsa.bufferTime = ConfigSelection(
-		default=0,
-		choices=[(0, _("Disabled"))] + [(x, _("%d ms") % x) for x in range(100, 2001, 100)]
-	)
-
 	config.misc.softcam_setup = ConfigSubsection()
 	config.misc.softcam_setup.extension_menu = ConfigYesNo(default=True)
 	config.misc.softcam_streamrelay_url = ConfigIP(default=[127, 0, 0, 1], auto_jump=True)
