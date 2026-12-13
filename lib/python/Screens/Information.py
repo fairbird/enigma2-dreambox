@@ -64,6 +64,7 @@ commitLogs = [
 	("Enigma2", API_GITHUB, f"https://api.github.com/repos/fairbird/enigma2-dreambox/commits{branch}"),
 	("Openpli Oe Core", API_GITHUB, f"https://api.github.com/repos/fairbird/openpli-dreambox-oe-core/commits{branch}"),
 	("Enigma2 Plugins", API_GITHUB, f"https://api.github.com/repos/openpli/enigma2-plugins/commits{branch_e2plugins}"),
+	("OE-Alliance Plugins", API_GITHUB, f"https://api.github.com/search/commits?q=org:oe-alliance-plugins+is:public&sort=committer-date&order=desc&per_page=30"),
 	("Enigma2 Binary Plugins", API_GITHUB, f"https://api.github.com/repos/openpli/enigma2-binary-plugins/commits{branch_e2plugins}"),
 	("Aio Grab", API_GITHUB, "https://api.github.com/repos/oe-alliance/aio-grab/commits"),
 	("Plugin EPGImport", API_GITHUB, "https://api.github.com/repos/E2OpenPlugins/e2openplugin-OpenWebif/commits"),
@@ -356,10 +357,12 @@ class InformationCommit(InformationBase):
 				log = []
 				with urlopen(url, timeout=10) as fd:
 					log = loads(fd.read())
+				if isinstance(log, dict):  # The GitHub search API returns the commits in "items".
+					log = log.get("items", [])
 				info = []
 				for data in log:
 					if git == API_GITHUB:
-						commit = datetime.strptime(data["commit"]["committer"]["date"], "%Y-%m-%dT%H:%M:%SZ").timetuple()
+						commit = datetime.fromisoformat(data["commit"]["committer"]["date"].replace("Z", "+00:00")).astimezone().timetuple()
 						date = f"{dateTimes.getDateShortDayShortMonth(commit)} {dateTimes.getTime(commit)}"
 						author = data["commit"]["author"]["name"]
 						committer = data["commit"]["committer"]["name"]
@@ -371,6 +374,9 @@ class InformationCommit(InformationBase):
 						message = [x.rstrip() for x in data["title"].split("\n")]
 					if info:
 						info.append("")
+					repository = data.get("repository", {}).get("name")
+					if repository:
+						info.append(_("Repository: %s") % repository)
 					if author == committer:
 						info.append(_("Date: %s   Author & Commit: %s") % (date, author))
 					elif committer:
