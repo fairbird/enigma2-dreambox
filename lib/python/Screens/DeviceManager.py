@@ -61,16 +61,6 @@ from Tools.Directories import SCOPE_GUISKIN, fileReadLine, fileReadLines, fileWr
 MODULE_NAME = __name__.split(".")[-1]
 
 
-def getDesktopSize():
-	s = getDesktop(0).size()
-	return (s.width(), s.height())
-
-
-def isHD():
-	desktopSize = getDesktopSize()
-	return desktopSize[0] == 1280
-
-
 class StorageDeviceAction(Setup):
 	protectionSections = ("configuration", "storage")
 
@@ -484,9 +474,8 @@ class DeviceManager(Screen, ProtectedScreen):
 	DEVICE_TYPES_NAME = 0
 	DEVICE_TYPES_ICON = 1
 
-	if isHD():
-		skin = """
-		<screen name="DeviceManager" title="Device Manager" position="0,0" size="1280,720" backgroundColor="#1a0f0f0f">
+	skin = """
+		<screen name="DeviceManager" title="Device Manager" position="0,0" size="1280,720" resolution="1280,720" backgroundColor="#1a0f0f0f" flags="wfNoBorder">
 			<widget source="Title" render="Label" position="42,39" size="426,58" noWrap="1" valign="bottom" font="Regular;40" foregroundColor="#00ffffff" backgroundColor="#1a0f0f0f" transparent="1"/>
 			<widget source="devicelist" render="Listbox" backgroundColor="#1A0F0F0F" position="40,103" size="1205,400">
 				<templates>
@@ -537,60 +526,6 @@ class DeviceManager(Screen, ProtectedScreen):
 			</widget>
 			<widget name="key_blue" position="929,647" size="200,40" noWrap="1" zPosition="+1" valign="center" font="Regular;28" halign="left" backgroundColor="#1A0F0F0F" foregroundColor="#00FFFFFF" objectTypes="key_blue,Button,Label" transparent="1" />
 			<widget source="key_blue" render="Label" position="929,647" size="200,40" noWrap="1" zPosition="+1" valign="center" font="Regular;28" halign="left" backgroundColor="#1A0F0F0F" foregroundColor="#00FFFFFF" objectTypes="key_blue,StaticText" transparent="1" />
-		</screen>"""
-	else:
-		skin = """
-		<screen name="DeviceManager" title="Device Manager" position="0,0" size="1920,1080" resolution="1920,1080" backgroundColor="#1A0F0F0F" >
-			<widget source="Title" render="Label" position="87,54" size="788,75" noWrap="1" valign="bottom" font="Regular;50" foregroundColor="#00FFFFFF" backgroundColor="#1A0F0F0F" halign="left" transparent="1" />
-			<widget source="devicelist" render="Listbox" backgroundColor="#1A0F0F0F" position="105,150" size="1710,630">
-				<templates>
-					<template name="Default" fonts="Regular;30,Regular;36" itemHeight="45">
-						<mode name="default">
-							<text index="Device" position="51,0" size="330,45" font="0" />
-							<text index="DeviceIndent" position="78,0" size="330,45" font="0" />
-							<text index="Description" position="525,0" size="600,45" font="0" verticalAlignment="top" horizontalAlignment="left" />
-							<text index="Size" position="1410,0" size="300,45" font="0" verticalAlignment="top" horizontalAlignment="right" />
-							<text index="PartitionSeparator" position="9,9" size="45,45" font="1" verticalAlignment="center" />
-							<pixmap index="Image" position="0,0" size="45,45" alpha="blend" scale="centerScaled" />
-						</mode>
-					</template>
-				</templates>
-			</widget>
-			<widget name="description" position="105,783" size="1710,150" font="Regular;30" verticalAlignment="top" horizontalAlignment="left" backgroundColor="#1A27408B"/>
-			<eLabel name="layer1" position="60,38" zPosition="-10" size="1800,975" backgroundColor="#1A0F0F0F" />
-			<widget source="global.CurrentTime" render="Label" position="1640,45" size="210,90" font="Regular;60" noWrap="1" halign="center" valign="bottom" foregroundColor="#00FFFFFF" backgroundColor="#1A0F0F0F" transparent="1">
-				<convert type="ClockToText">Default</convert>
-			</widget>
-			<widget source="global.CurrentTime" render="Label" position="1400,45" size="240,41" font="Regular;24" noWrap="1" halign="right" valign="bottom" foregroundColor="#00FFFFFF" backgroundColor="#1A0F0F0F" transparent="1">
-				<convert type="ClockToText">Format:%A</convert>
-			</widget>
-			<widget source="global.CurrentTime" render="Label" position="1400,81" size="240,41" font="Regular;24" noWrap="1" halign="right" valign="bottom" foregroundColor="#00FFFFFF" backgroundColor="#1A0F0F0F" transparent="1">
-				<convert type="ClockToText">Format:%e. %B</convert>
-			</widget>
-			<ePixmap pixmap="buttons/key_red3.png" position="53,953" size="45,45" alphatest="blend" objectTypes="key_red,Button,Label" transparent="1" />
-			<widget source="key_red" render="Pixmap" pixmap="buttons/key_red3.png" position="53,953" size="45,45" alphatest="blend" objectTypes="key_red,StaticText" transparent="1">
-			<convert type="ConditionalShowHide" />
-			</widget>
-			<widget name="key_red" position="105,957" size="255,45" noWrap="1" zPosition="+1" valign="center" font="Regular;30" halign="left" backgroundColor="#1A0F0F0F" foregroundColor="#00FFFFFF" objectTypes="key_red,Button,Label" transparent="1" />
-			<widget source="key_red" render="Label" position="105,957" size="255,45" noWrap="1" zPosition="+1" valign="center" font="Regular;30" halign="left" backgroundColor="#1A0F0F0F" foregroundColor="#00FFFFFF" objectTypes="key_red,StaticText" transparent="1" />
-			<ePixmap pixmap="buttons/key_green3.png" position="327,953" size="45,45" alphatest="blend" objectTypes="key_green,Button,Label" transparent="1" />
-			<widget source="key_green" render="Pixmap" pixmap="buttons/key_green3.png" position="327,953" size="45,45" alphatest="blend" objectTypes="key_green,StaticText" transparent="1">
-				<convert type="ConditionalShowHide" />
-			</widget>
-			<widget name="key_green" position="380,957" size="255,45" noWrap="1" zPosition="+1" valign="center" font="Regular;30" halign="left" backgroundColor="#1A0F0F0F" foregroundColor="#00FFFFFF" objectTypes="key_green,Button,Label" transparent="1" />
-			<widget source="key_green" render="Label" position="380,957" size="255,45" noWrap="1" zPosition="+1" valign="center" font="Regular;30" halign="left" backgroundColor="#1A0F0F0F" foregroundColor="#00FFFFFF" objectTypes="key_green,StaticText" transparent="1" />
-			<ePixmap pixmap="buttons/key_yellow3.png" position="602,953" size="45,45" alphatest="blend" objectTypes="key_yellow,Button,Label" transparent="1" />
-			<widget source="key_yellow" render="Pixmap" pixmap="buttons/key_yellow3.png" position="602,953" size="45,45" alphatest="blend" objectTypes="key_yellow,StaticText" transparent="1">
-				<convert type="ConditionalShowHide" />
-			</widget>
-			<widget name="key_yellow" position="654,957" size="255,45" noWrap="1" zPosition="+1" valign="center" font="Regular;30" halign="left" backgroundColor="#1A0F0F0F" foregroundColor="#00FFFFFF" objectTypes="key_yellow,Button,Label" transparent="1" />
-			<widget source="key_yellow" render="Label" position="654,957" size="255,45" noWrap="1" zPosition="+1" valign="center" font="Regular;30" halign="left" backgroundColor="#1A0F0F0F" foregroundColor="#00FFFFFF" objectTypes="key_yellow,StaticText" transparent="1" />
-			<ePixmap pixmap="buttons/key_blue3.png" position="876,953" size="45,45" alphatest="blend" objectTypes="key_blue,Button,Label" transparent="1" />
-			<widget source="key_blue" render="Pixmap" pixmap="buttons/key_blue3.png" position="876,953" size="45,45" alphatest="blend" objectTypes="key_blue,StaticText" transparent="1">
-				<convert type="ConditionalShowHide" />
-			</widget>
-			<widget name="key_blue" position="929,957" size="255,45" noWrap="1" zPosition="+1" valign="center" font="Regular;30" halign="left" backgroundColor="#1A0F0F0F" foregroundColor="#00FFFFFF" objectTypes="key_blue,Button,Label" transparent="1" />
-			<widget source="key_blue" render="Label" position="929,957" size="255,45" noWrap="1" zPosition="+1" valign="center" font="Regular;30" halign="left" backgroundColor="#1A0F0F0F" foregroundColor="#00FFFFFF" objectTypes="key_blue,StaticText" transparent="1" />
 		</screen>"""
 
 	def __init__(self, session):
