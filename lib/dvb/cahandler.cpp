@@ -111,19 +111,18 @@ void ePMTClient::parseTLVObjects(unsigned char *data, int size)
 			/* singlebyte length field */
 			length = data[3] & 0x7f;
 		}
+		if (size < length) break;
+
+		/* we have a complete TLV object, handle it */
+		clientTLVReceived(data, length, &data[3 + lengthdatasize]);
 	}
-	return false;
 }
 
 void ePMTClient::clientTLVReceived(unsigned char *tag, int length, unsigned char *value)
 {
-	int readDataLength = receivedLength - 4;
-	int fixDataLength = 3; // fix part: 2 byte protocol version + 1 byte info len
-	int read;
-
 	if (tag[0] != 0x9F) return; /* unknown command class */
 
-	if (readDataLength < fixDataLength)
+	switch (tag[1])
 	{
 	case 0x80: /* application / CA / resource */
 		switch (tag[2])
@@ -362,7 +361,6 @@ int eDVBCAHandler::unregisterService(const eServiceReferenceDVB &ref, int adapte
 				{
 					/* Clean up caches for this service before deleting */
 					pmtCacheRemove(ref);
-					m_service_caid.erase(caservice->getId());
 
 					// listen socket clients keep their connection, so tell them the service is gone
 					if (servicetype != 7 && servicetype != 8 && caservice->getCAPMTVersion() >= 0)
