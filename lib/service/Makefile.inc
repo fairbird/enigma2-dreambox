@@ -36,7 +36,6 @@ serviceinclude_HEADERS = \
 	service/cea608.h \
 	service/event.h \
 	service/iservice.h \
-	service/iservicescrambled.h \
 	service/listboxservice.h \
 	service/elistboxservicecontent.h \
 	service/service.h \
