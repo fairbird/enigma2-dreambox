@@ -488,20 +488,7 @@ static bool isTransientAioError(int err)
 
 int eDVBRecordFileThread::AsyncIO::wait(const std::atomic<int>* stop_flag, int* short_write_count)
 {
-	int ret = 0;
-	int saved_errno = 0;
-	for (auto& part : parts)
-	{
-		int r = waitPart(part, stop_flag, short_write_count);
-		if (r < 0 && ret == 0)
-		{
-			ret = r;
-			saved_errno = errno;
-		}
-	}
-	if (ret < 0)
-		errno = saved_errno;
-	return ret;
+	return waitPart(aio, stop_flag, short_write_count);
 }
 
 int eDVBRecordFileThread::AsyncIO::waitPart(struct aiocb& aio, const std::atomic<int>* stop_flag, int* short_write_count)
@@ -587,7 +574,8 @@ int eDVBRecordFileThread::AsyncIO::waitPart(struct aiocb& aio, const std::atomic
 		// Handle short write - retry remaining bytes
 		if ((size_t)r != aio.aio_nbytes)
 		{
-			countShortWrite(short_write_count);
+			if (short_write_count)
+				++(*short_write_count);
 			eDebug("[eDVBRecordFileThread] wait: short write %d of %zu bytes -> retry", r, aio.aio_nbytes);
 			aio.aio_nbytes -= r;
 			aio.aio_offset += r;
@@ -797,11 +785,6 @@ int eDVBRecordFileThread::writeData(int len)
 
 		if (poll_ret == 0)
 		{
-			if (m_discard_on_timeout)
-			{
-				eDebug("[eDVBRecordFileThread] sync write poll timeout - discarding %d bytes", len);
-				return len;
-			}
 			eDebug("[eDVBRecordFileThread] sync write poll timeout");
 			return 0; // Timeout - return 0 to retry
 		}
