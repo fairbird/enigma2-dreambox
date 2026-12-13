@@ -34,6 +34,7 @@ static const char *fragment_shader_es3 = R"(#version 300 es
     
     void main() {
         float mask = texture(u_texture, v_uv).r;
+        if (mask <= 0.0) discard;
         frag_color = vec4(v_color.rgb, v_color.a * mask);
     }
 )";
@@ -71,6 +72,7 @@ static const char *fragment_shader_es2 = R"(#version 100
     void main() {
         // In GL_LUMINANCE textures the single channel is replicated into r/g/b
         float mask = texture2D(u_texture, v_uv).r;
+        if (mask <= 0.0) discard;
         gl_FragColor = vec4(v_color.rgb, v_color.a * mask);
     }
 )";

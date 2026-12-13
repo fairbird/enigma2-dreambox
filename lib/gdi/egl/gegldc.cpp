@@ -4530,6 +4530,9 @@ void gEGLDC::flushTextBatch() {
 		glDisable(GL_SCISSOR_TEST);
 		if (!m_text_shader.drawBatchChecked(m_text_batch_buffer.data(), m_text_batch_buffer.size()))
 			logTextRenderFailure("draw text (see gTextShader)", GL_NO_ERROR);
+		// Over empty destination pixels keep the colour unmultiplied, like the classic framebuffer.
+		glBlendFuncSeparate(GL_ONE_MINUS_DST_ALPHA, GL_ONE, GL_ZERO, GL_ONE);
+		m_text_shader.drawBatchChecked(m_text_batch_buffer.data(), m_text_batch_buffer.size());
 	}
 
 	glDisable(GL_BLEND);
