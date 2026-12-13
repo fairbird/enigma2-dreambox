@@ -667,7 +667,8 @@ static int windowAnimationDurationMs(const eRect& source, int screen_width, int 
 #else
 	const int duration_factor = 6;
 #endif
-	return toast_like ? clampInt(speed * duration_factor, 60, 240) : clampInt(speed * duration_factor, 80, 420);
+	const int slow_extra = speed > 15 ? (speed - 15) * duration_factor * 5 : 0;
+	return toast_like ? clampInt(speed * duration_factor, 30, 240) : clampInt(speed * duration_factor + slow_extra, 30, 700);
 }
 
 static bool opcodeDrawsToSurface(gOpcode::Opcode opcode) {
