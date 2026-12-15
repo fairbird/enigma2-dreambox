@@ -1,31 +1,38 @@
 # -*- coding: utf-8 -*-
-from enigma import iPlayableService, eTimer, eDVBDB, eSize
-from Components.ServiceEventTracker import ServiceEventTracker
+from enigma import eDVBDB, eSize, eTimer, iPlayableService, iServiceInformation
+
 from Components.ActionMap import HelpableNumberActionMap
+from Components.config import ConfigNothing, ConfigOnOff, ConfigSelection, ConfigSlider, ConfigSubsection, config, getConfigListEntry
 from Components.ConfigList import ConfigListScreen
-from Components.config import config, ConfigSlider, ConfigSubsection, getConfigListEntry, ConfigNothing, ConfigSelection, ConfigOnOff
 from Components.Label import Label
 from Components.Pixmap import Pixmap
 from Components.PluginComponent import plugins
-from Components.Sources.Boolean import Boolean
-from Components.Sources.StaticText import StaticText
-from Components.Sources.List import List
+from Components.ServiceEventTracker import ServiceEventTracker
 from Components.SystemInfo import BoxInfo
 from Components.UsageConfig import originalAudioTracks, visuallyImpairedCommentary
 from Components.VolumeControl import VolumeControl
+from Components.Sources.Boolean import Boolean
+from Components.Sources.List import List
+from Components.Sources.StaticText import StaticText
+from Plugins.Plugin import PluginDescriptor
 from Screens.InputBox import PinInput
 from Screens.MessageBox import MessageBox
 from Screens.Screen import Screen
 from Screens.Setup import Setup, setupDom
-from Plugins.Plugin import PluginDescriptor
-
 from Tools.ISO639 import LanguageCodes
+
 FOCUS_CONFIG, FOCUS_STREAMS = range(2)
 [PAGE_AUDIO, PAGE_SUBTITLES] = ["audio", "subtitles"]
 SUBTITLE_PGS = 3  # iSubtitleOutput track type: 0 DVB, 1 teletext, 2 text, 3 PGS
 
 
 class AudioSelection(ConfigListScreen, Screen):
+	TYPE_ALL = 0
+	TYPE_AUDIO = 1
+	TYPE_SUBTITLE = 2
+	hooks = []
+	audioHooks = []
+	subtitleHooks = []
 	fillSubtitleExt = None
 
 	def __init__(self, session, infobar=None, page=PAGE_AUDIO):
@@ -35,7 +42,6 @@ class AudioSelection(ConfigListScreen, Screen):
 		self["key_green"] = Boolean(False)
 		self["key_yellow"] = Boolean(True)
 		self["key_blue"] = Boolean(False)
-		self["key_menu"] = StaticText(_("MENU"))
 		self["key_left"] = Pixmap()
 		self["key_right"] = Pixmap()
 		self["switchdescription"] = Label(_("Switch between Audio-, Subtitlepage"))
@@ -44,12 +50,13 @@ class AudioSelection(ConfigListScreen, Screen):
 		ConfigListScreen.__init__(self, [])
 		self["charConfigActions"].setEnabled(False)  # Number keys are used for stream selection.
 		self.infobar = infobar or self.session.infobar
+		if not hasattr(self.infobar, "selected_subtitle"):
+			self.infobar.selected_subtitle = None
 		self.__event_tracker = ServiceEventTracker(screen=self, eventmap={
 			iPlayableService.evUpdatedInfo: self.__updatedInfo
 		})
 		self.cached_subtitle_checked = False
 		self.__selected_subtitle = None
-
 		self["actions"] = HelpableNumberActionMap(self, ["ColorActions", "OkCancelActions", "DirectionActions", "MenuActions", "NumberActions", "InfobarAudioSelectionActions", "InfobarSubtitleSelectionActions"], {
 			"red": self.keyRed,
 			"green": self.keyGreen,
@@ -131,7 +138,6 @@ class AudioSelection(ConfigListScreen, Screen):
 				conflist.append(getConfigListEntry(_("DTS downmix"), self.settings.downmix_dts, None))
 			if BoxInfo.getItem("CanDownmixAAC"):
 				self.settings.downmix_aac = createConfigItem(config.av.downmix_aac)
-				self.settings.downmix_aac = ConfigSelection(choices=choice_list, default=config.av.downmix_aac.value)
 				self.settings.downmix_aac.addNotifier(self.changeAACDownmix, initial_call=False)
 				conflist.append(getConfigListEntry(_("AAC downmix"), self.settings.downmix_aac, None))
 			if BoxInfo.getItem("CanDownmixAACPlus"):
@@ -170,7 +176,7 @@ class AudioSelection(ConfigListScreen, Screen):
 				self.settings.wmapro.addNotifier(self.setWMAPro, initial_call=False)
 				conflist.append(getConfigListEntry(_("WMA Pro downmix"), self.settings.wmapro, None))
 			if BoxInfo.getItem("Canaudiosource"):
-				choice_list = [("0", "PCM"), ("1", "SPDIF"), ("2", _("Bluetooth"))] if BoxInfo.getItem("AmlogicFamily") else [("pcm", "PCM"), ("spdif", "S/PDIF")]
+				choice_list = [("0", "PCM"), ("1", "SPDIF"), ("2", _("Bluetooth"))] if BoxInfo.getItem("AmlogicFamily") else config.av.audio_source.getSelectionList()
 				self.settings.audio_source = ConfigSelection(choices=choice_list, default=config.av.audio_source.value)
 				self.settings.audio_source.addNotifier(self.setAudioSource, initial_call=False)
 				conflist.append(getConfigListEntry(_("Audio Source"), self.settings.audio_source, None))
@@ -189,7 +195,7 @@ class AudioSelection(ConfigListScreen, Screen):
 				for x in range(n):
 					number = str(x + 1)
 					i = audio.getTrackInfo(x)
-					languages = i.getLanguage().split('/')
+					languages = i.getLanguage().split("/")
 					description = i.getDescription()
 					selected = ""
 					language = ""
@@ -213,7 +219,7 @@ class AudioSelection(ConfigListScreen, Screen):
 						cnt += 1
 					streams.append((x, "", number, description, language, selected))
 			else:
-				conflist.append(('',))
+				conflist.append(("",))
 			if BoxInfo.getItem("Can3DSurround"):
 				choice_list = [("none", _("Off")), ("hdmi", _("HDMI")), ("spdif", _("SPDIF")), ("dac", _("DAC"))]
 				self.settings.surround_3d = ConfigSelection(choices=choice_list, default=config.av.surround_3d.value)
@@ -224,7 +230,7 @@ class AudioSelection(ConfigListScreen, Screen):
 				self.settings.surround_3d_speaker = ConfigSelection(choices=choice_list, default=config.av.surround_3d_speaker.value)
 				self.settings.surround_3d_speaker.addNotifier(self.change3DSurroundSpeaker, initial_call=False)
 				conflist.append(getConfigListEntry(_("3D Surround Speaker Position"), self.settings.surround_3d_speaker, None))
-			if BoxInfo.getItem("HasAutoVolume"):
+			if BoxInfo.getItem("CanAutoVolume"):
 				choice_list = [("none", _("Off")), ("hdmi", _("HDMI")), ("spdif", _("SPDIF")), ("dac", _("DAC"))]
 				self.settings.autovolume = ConfigSelection(choices=choice_list, default=config.av.autovolume.value)
 				self.settings.autovolume.addNotifier(self.changeAutoVolume, initial_call=False)
@@ -242,10 +248,11 @@ class AudioSelection(ConfigListScreen, Screen):
 
 					def __call__(self, *args, **kwargs):
 						self.fnc(*self.args)
+
 				for item in [(p.name, PluginCaller(self.infobar.runPlugin, p)) for p in plugins.getPlugins(where=PluginDescriptor.WHERE_AUDIOMENU) if p.key != "AudioEffect"]:  # Ignore AudioEffect because it's always Blue button.
 					conflist.append(getConfigListEntry(item[0], ConfigNothing(), item[1]))
 		elif self.settings.menupage.value == PAGE_SUBTITLES:
-			self.setTitle(_("Subtitle selection"))
+			self.setTitle(_("Subtitle Selection"))
 			idx = 0
 			if (subtitlelist is not None):
 				for x in subtitlelist:
@@ -258,13 +265,11 @@ class AudioSelection(ConfigListScreen, Screen):
 						selectedidx = idx
 					try:
 						if x[4] != "und":
-							if x[4] == "qaa":  # ISO 639-2 "reserved for local use", used by DVB for the original language
-								language = "%s  (%s)" % (_("Original language"), x[4])
-							elif x[4] in LanguageCodes:
+							if x[4] in LanguageCodes:
 								language = _(LanguageCodes[x[4]][0])
 							else:
 								language = x[4]
-					except:
+					except Exception:
 						language = ""
 					languagetype = ""
 					if language and len(x) == 6 and x[5] and isinstance(x[5], str):
@@ -348,7 +353,7 @@ class AudioSelection(ConfigListScreen, Screen):
 	def subtitlesEnabled(self):
 		try:
 			return self.infobar.subtitle_window.shown
-		except:
+		except Exception:
 			return False
 
 	def enableSubtitle(self, subtitle):
@@ -356,18 +361,15 @@ class AudioSelection(ConfigListScreen, Screen):
 			self.infobar.enableSubtitle(subtitle)
 
 	def change3DSurround(self, surround_3d):
-		if surround_3d.value:
-			config.av.surround_3d.value = surround_3d.value
+		config.av.surround_3d.value = surround_3d.value
 		config.av.surround_3d.save()
 
 	def change3DSurroundSpeaker(self, surround_3d_speaker):
-		if surround_3d_speaker.value:
-			config.av.surround_3d_speaker.value = surround_3d_speaker.value
+		config.av.surround_3d_speaker.value = surround_3d_speaker.value
 		config.av.surround_3d_speaker.save()
 
 	def changeAutoVolume(self, autovolume):
-		if autovolume.value:
-			config.av.autovolume.value = autovolume.value
+		config.av.autovolume.value = autovolume.value
 		config.av.autovolume.save()
 
 	def changeVolume(self, volume):
@@ -452,7 +454,7 @@ class AudioSelection(ConfigListScreen, Screen):
 					mode.setValue(str(self.audioChannel.getCurrentChannel()))
 				finally:
 					mode.addNotifier(self.changeMode, initial_call=False)
-				self.session.showError(_("Unable to select the audio channel."))
+				self.session.showError(_("Error: Unable to select the nominated audio channel!"))
 
 	def changeAudio(self, audio):
 		track = int(audio)
@@ -512,9 +514,9 @@ class AudioSelection(ConfigListScreen, Screen):
 
 	def keyAudioSubtitle(self):
 		if self.settings.menupage.value == PAGE_AUDIO:
-			self.settings.menupage.setValue('subtitles')
+			self.settings.menupage.setValue("subtitles")
 		else:
-			self.settings.menupage.setValue('audio')
+			self.settings.menupage.setValue("audio")
 
 	def colorkey(self, idx):
 		self["config"].setCurrentIndex(idx)
@@ -565,6 +567,7 @@ class AudioSelection(ConfigListScreen, Screen):
 			if self.settings.menupage.value == PAGE_AUDIO and cur[0] is not None:
 				self.changeAudio(cur[0])
 				self.__updatedInfo()
+				self.runHooks(self.TYPE_AUDIO)
 			if self.settings.menupage.value == PAGE_SUBTITLES and cur[0] is not None:
 				if self.infobar.selected_subtitle and self.infobar.selected_subtitle[:4] == cur[0][:4]:
 					if len(cur[0]) > 6 and callable(cur[0][6]):
@@ -574,6 +577,7 @@ class AudioSelection(ConfigListScreen, Screen):
 					selectedidx = self["streams"].getIndex()
 					self.__updatedInfo()
 					self["streams"].setIndex(selectedidx)
+					self.runHooks(self.TYPE_SUBTITLE)
 				else:
 					if len(cur[0]) > 6 and callable(cur[0][6]):
 						cur[0][6](cur[0])
@@ -584,6 +588,7 @@ class AudioSelection(ConfigListScreen, Screen):
 					self.__updatedInfo()
 				if self.session.nav.isCurrentServiceIPTV():
 					eDVBDB.getInstance().saveIptvServicelist()
+			self.runHooks(self.TYPE_ALL)
 			self.close(0)
 		elif self.focus == FOCUS_CONFIG:
 			self.keyRight()
@@ -612,21 +617,14 @@ class SubtitleSelection(AudioSelection):
 
 
 class QuickSubtitlesConfigMenu(ConfigListScreen, Screen):
-	skin = """
-	<screen position="50,50" size="480,305" title="Subtitle settings" backgroundColor="#7f000000" flags="wfNoBorder">
-		<widget name="config" position="5,5" size="470,275" font="Regular;18" zPosition="1" transparent="1" selectionPixmap="buttons/sel.png" verticalAlignment="center" />
-		<widget name="videofps" position="5,280" size="470,20" backgroundColor="secondBG" transparent="1" zPosition="1" font="Regular;16" verticalAlignment="center" horizontalAlignment="left" foregroundColor="blue"/>
-	</screen>"""
-
 	def __init__(self, session, infobar):
 		Screen.__init__(self, session)
-		self.skin = QuickSubtitlesConfigMenu.skin
 		self.infobar = infobar or self.session.infobar
 		self.wait = eTimer()
 		self.wait.timeout.get().append(self.resyncSubtitles)
 		self.resume = eTimer()
 		self.resume.timeout.get().append(self.resyncSubtitlesResume)
-		self["videofps"] = Label("")
+		self["videofps"] = Label()
 		sub = self.infobar.selected_subtitle
 		menu = []
 		if sub[0] in (0, 1) and BoxInfo.getItem("AISubs"):
@@ -678,9 +676,7 @@ class QuickSubtitlesConfigMenu(ConfigListScreen, Screen):
 				self.getConfigMenuItem("pango_subtitles_fps")
 			])
 			self["videofps"].setText(_("Video: %s fps") % self.getFps().removesuffix(".000"))
-
 		ConfigListScreen.__init__(self, menu, self.session, on_change=self.changedEntry)
-
 		self["actions"] = HelpableNumberActionMap(self, ["SetupActions"], {
 			"cancel": self.cancel,
 			"ok": self.ok,
@@ -745,7 +741,6 @@ class QuickSubtitlesConfigMenu(ConfigListScreen, Screen):
 		self.infobar.setSeekState(self.infobar.SEEK_STATE_PLAY)
 
 	def getFps(self):
-		from enigma import iServiceInformation
 		service = self.session.nav.getCurrentService()
 		info = service and service.info()
 		if not info:
