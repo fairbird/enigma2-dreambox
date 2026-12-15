@@ -1,33 +1,8 @@
 # -*- coding: utf-8 -*-
-#Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License
-#
 # Copyright (c) 2024-2026 jbleyel
 
-#Permission is hereby granted, free of charge, to any person obtaining a copy
-#of this software and associated documentation files (the "Software"), to deal
-#in the Software without restriction, including without limitation the rights
-#to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-#copies of the Software, and to permit persons to whom the Software is
-#furnished to do so, subject to the following conditions:
-#1. Non-Commercial Use: You may not use the Software or any derivative works
-#   for commercial purposes without obtaining explicit permission from the
-#   copyright holder.
-#2. Share Alike: If you distribute or publicly perform the Software or any
-#   derivative works, you must do so under the same license terms, and you
-#   must make the source code of any derivative works available to the
-#   public.
-#3. Attribution: You must give appropriate credit to the original author(s)
-#   of the Software by including a prominent notice in your derivative works.
-#THE SOFTWARE IS PROVIDED "AS IS," WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-#IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-#FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL
-#THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR
-#OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE,
-#ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
-#OTHER DEALINGS IN THE SOFTWARE.
-#
-#For more details about the CC BY-NC-SA 4.0 License, please visit:
-#https://creativecommons.org/licenses/by-nc-sa/4.0/
+# This code may be used commercially. Attribution must be given to the original author.
+# Licensed under GPLv2.
 
 # This file also contains the previous code of ServiceList ( ServiceListLegacy ) based on multiple authors.
 
@@ -216,24 +191,6 @@ class ServiceListTemplateParser(TemplateParser):
 						newitems = processor(element, context, excludeItemIndexes=excludeItemIndexes + optionalExcludeItemIndexes, includeItemIndexes=includeItemIndexes)
 						if newitems:
 							items += newitems
-
-					if modeName == "bouquets":
-						# The icon group (Number/Picon/Crypto/ServiceType/Recording/Marker/Folder)
-						# is laid out left-to-right inside a fixed-width inner panel. When some of
-						# these are hidden via the settings menu, the remaining ones stay flush
-						# left instead of re-centering. Re-center the group that's actually
-						# visible within that panel's width (210px in this skin).
-						iconGroupIndexes = ("Number", "Picon", "CryptoImage", "ServiceTypeImage", "RecordingIndicator", "MarkerImage", "FolderImage")
-						iconPanelWidth = 210
-						groupItems = [item for item in items if item.get("index") in iconGroupIndexes and item.get("position") is not None and item.get("size") is not None]
-						if groupItems:
-							groupLeft = min(item["position"][0] for item in groupItems)
-							groupRight = max(item["position"][0] + item["size"][0] for item in groupItems)
-							shift = int((iconPanelWidth - (groupRight - groupLeft)) / 2) - groupLeft
-							if shift:
-								for item in groupItems:
-									pos = item["position"]
-									item["position"] = SizeTuple((pos[0] + shift, pos[1]))
 
 					newitems = []
 					if self.debug:
