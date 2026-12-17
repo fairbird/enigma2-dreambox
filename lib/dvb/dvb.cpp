@@ -313,7 +313,8 @@ eDVBUsbAdapter::eDVBUsbAdapter(int nr)
 	rtlSDRBridge = false;
 	running = false;
 
-	int num_fe = 0;
+	/* the highest frontend of adapter0 so far, -1 for a box without tuners */
+	int num_fe = -1;
 	while (1)
 	{
 		/*
