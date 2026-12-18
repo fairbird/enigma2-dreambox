@@ -4728,11 +4728,10 @@ void eDVBServicePlay::newSubtitlePage(const eDVBTeletextSubtitlePage &page)
 		eDVBTeletextSubtitlePage tmppage = page;
 		pts_t diff = tmppage.m_pts - pts;
 
-		// No usable timing (PES without PTS, or an absurd diff): show now instead of dropping the page.
+		// Use the decoder clock as the base for pages without a usable PTS.
 		if (diff <= 0 || diff >= (MAX_SUBTITLE_LIFESPAN * 90000))
 			tmppage.m_pts = pts;
 
-		tmppage.m_pts += (m_is_pvr || m_timeshift_enabled) ? 0 : eSubtitleSettings::subtitle_bad_timing_delay;
 		m_subtitle_pages.push_back(tmppage);
 		m_subtitle_pages.sort(compare_pts);
 
@@ -4776,9 +4775,10 @@ void eDVBServicePlay::checkSubtitleTiming()
 
 		// If subtitle is overdue or within 20ms the video timing then display it.
 		// If not, pause subtitle processing until the subtitle should be shown
-		int diff = show_time - pos;
-		// eDebug("[eDVBServicePlay] checkSubtitleTiming show %d page.pts=%lld pts=%lld diff=%d", type, show_time, pos, diff);
-		if (diff < 20 * 90 || diff > MAX_SUBTITLE_LIFESPAN * 90000)
+		// Keep the manual teletext delay out of the PTS sanity check. DVB pages are already adjusted.
+		const pts_t diff = show_time - pos;
+		const pts_t wait = diff + (type == TELETEXT ? eSubtitleSettings::subtitle_bad_timing_delay : 0);
+		if (wait < 20 * 90 || diff > MAX_SUBTITLE_LIFESPAN * 90000)
 		{
 			//eDebug("[eDVBServicePlay] Showing subtitle with pts:%lld Video pts:%lld diff:%.03fs. Page stack size %d", show_time, pos, diff / 90000.0f, m_dvb_subtitle_pages.size());
 			if (type == TELETEXT)
@@ -4795,7 +4795,7 @@ void eDVBServicePlay::checkSubtitleTiming()
 		else
 		{
 			//eDebug("[eDVBServicePlay] Delay early subtitle by %.03fs. Page stack size %d", diff / 90000.0f, m_dvb_subtitle_pages.size());
-			m_subtitle_sync_timer->start(diff / 90, 1);
+			m_subtitle_sync_timer->start(wait / 90, 1);
 			break;
 		}
 	}
