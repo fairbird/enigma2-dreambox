@@ -107,6 +107,8 @@ class Swap(Setup):
 			self["swapActions"].setEnabledAction("blue", canDelete)
 			self["swapActions"].setEnabledAction("yellow", ready)
 			self["swapActions"].setEnabledAction("menu", ready)
+			self["swapActions"].setEnabledAction("cancel", not swapManager.busy)
+			self["swapActions"].setEnabledAction("red", not swapManager.busy)
 			self["key_menu"].setText(_("MENU") if ready else "")
 			self["swapname_summary"].setText(entry["path"] if entry else "")
 			self["swapactive_summary"].setText(self.getCurrentValue())
@@ -198,8 +200,7 @@ class Swap(Setup):
 			self.updateSwap()
 
 	def keyCancel(self):
-		if not swapManager.busy:
-			self.close()
+		self.close()
 
 
 class SwapCreate(Setup):
