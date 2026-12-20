@@ -597,7 +597,7 @@ class LocationBox(Screen, NumericalTextInput):
 		return f"{type(self)}({self.text})"
 
 
-def MovieLocationBox(session, text, dir, filename="", minFree=None):
+def MovieLocationBox(session, text, dir, filename="", minFree=None, autoAdd=True):
 	return LocationBox(session, text=text, filename=filename, currDir=dir, bookmarks=config.movielist.videodirs, autoAdd=config.movielist.add_bookmark.value, editDir=True, inhibitDirs=defaultInhibitDirs, minFree=minFree)
 
 
@@ -609,7 +609,7 @@ class TimeshiftLocationBox(LocationBox):
 				text=_("Where to save temporary timeshift recordings?"),
 				currDir=config.usage.timeshift_path.value,
 				bookmarks=config.timeshift.allowedPaths,
-				autoAdd=True,
+				autoAdd=autoAdd,
 				editDir=True,
 				inhibitDirs=defaultInhibitDirs,
 				minFree=1024  # the same requirement is hardcoded in servicedvb.cpp
