@@ -267,7 +267,10 @@ def standbyCounterChanged(configElement):
 def InitLcd():
 	detected = eDBoxLCD.getInstance().detected()
 	BoxInfo.setItem("Display", detected)
+	BoxInfo.setItem("DisplayRecordingBlink", detected and BoxInfo.getItem("model") in ("h7", "h17") and exists("/proc/stb/power/vfd"))
 	config.lcd = ConfigSubsection()
+	if BoxInfo.getItem("DisplayRecordingBlink"):
+		config.lcd.blinkDuringRecording = ConfigYesNo(default=False)
 	if isfile("/proc/stb/lcd/mode"):
 		can_lcdmodechecking = fileReadLine("/proc/stb/lcd/mode")
 	else:
