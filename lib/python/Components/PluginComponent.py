@@ -66,7 +66,7 @@ class PluginComponent:
 						except Exception as exc:
 							print("Plugin ", pluginDirectory + "/" + pluginName, "failed to load:", exc)
 							# Only clean up directories without a plugin entry point.
-							for fn in ("plugin.py", "plugin.pyc", "plugin.so")):
+							for fn in ("plugin.py", "plugin.pyc", "plugin.so"):
 								if os.path.exists(os.path.join(path, fn)):
 									self.pluginWarnings.append((pluginDirectory + "/" + pluginName, str(exc)))
 									from traceback import print_exc
