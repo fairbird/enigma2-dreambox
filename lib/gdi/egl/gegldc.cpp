@@ -2744,7 +2744,7 @@ void gEGLDC::checkTrackedState() {
 
 void gEGLDC::bindFramebuffer(GLuint framebuffer) {
 	glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-	m_bound_framebuffer = framebuffe
+	m_bound_framebuffer = framebuffer
 }
 
 void gEGLDC::bindWindowFramebuffer() {
