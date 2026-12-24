@@ -584,6 +584,21 @@ void setAnimation_current_listbox(int a)
 
 }
 
+void setAnimation_event(int enabled, int vsync)
+{
+#if defined(HAVE_EGL)
+	if (supportsEGLAnimations()) {
+		gEGLDCSetAnimationEvent(enabled, vsync);
+	} else {
+		(void)enabled;
+		(void)vsync;
+	}
+#else
+	(void)enabled;
+	(void)vsync;
+#endif
+}
+
 void setAnimation_profiles(int enabled, int dialog, int popup, int toast)
 {
 #if defined(HAVE_EGL)

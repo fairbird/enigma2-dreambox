@@ -210,6 +210,8 @@
 			<item level="1" text="Popup and panel animation" description="Select the animation profile used for popup and side panel windows when adaptive profiles are enabled.">config.misc.animation.popup</item>
 			<item level="1" text="Toast notification animation" description="Select the e2egl animation profile used for small top or bottom notification windows. On e2egl the legacy Toast alpha fade is disabled so GLES handles fade in and fade out.">config.misc.animation.toast</item>
 			<item level="1" text="Toast animation speed" description="Select the speed of e2egl toast fade in and fade out. Lower values are faster; the Toast timeout still controls how long the text stays readable." conditional="str(config.misc.animation.toast.value) != '0'">config.misc.animation.toast_speed</item>
+		<item level="2" text="Event based animations" description="Draw window and list animations step by step in the render thread, so key presses and screen updates are not held up until an animation has finished.">config.misc.animation.eventBased</item>
+		<item level="2" text="Synchronize animations with the TV" requires="AnimationVsync" description="Time each animation frame to the refresh of the TV instead of fixed delays. Needs event based animations." conditional="config.misc.animation.eventBased.value">config.misc.animation.vsync</item>
 		</if>
 	</setup>
 	<setup key="UserInterface" title="User interface">
