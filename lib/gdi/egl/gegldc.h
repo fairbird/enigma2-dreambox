@@ -147,7 +147,7 @@ private:
 	gSelectionGesture m_selection;
 	bool selectionDamageAllowed() const;
 	bool selectionDamageGesture() const;
-	bool selectionCoveredBy(const eRect& bounds, const eRect& clip) const;
+	bool selectionCoveredBy(const eRect& bounds, const gRegion& clip) const;
 	GLuint* frameTextureSlot(GLuint texture);
 	bool copyFrameRectToTexture(GLuint& texture, const eRect& rect);
 	void eraseSelectionBar();
@@ -403,7 +403,7 @@ private:
 	bool runPendingSelectionTransition();
 	void drawBar(const eRect& area, const gBarStyle& bar);
 	void copiedTextureSize(GLuint texture, int& width, int& height) const;
-	void drawCopiedFrameTexture(GLuint texture, const eRect& dest, const eRect& source, float alpha, bool blend, bool sourcePremultiplied = false, const gWindowCorners& corners = {});
+	void drawCopiedFrameTexture(GLuint texture, const eRect& dest, const eRect& source, float alpha, bool blend, bool sourcePremultiplied = false, const gRoundedClip* clip = nullptr, const gWindowCorners& corners = {});
 	void drawWindowTexture(GLuint texture, const eRect& dest, const eRect& source, float alpha, const gWindowCorners& corners, float u0, float v0, float u1, float v1);
 	eRect animatedWindowDestRect(const eRect& source, float visible_progress, bool show, int animation, float* alpha = 0) const;
 	eRect stripedWindowDamageRect(const eRect& source) const;

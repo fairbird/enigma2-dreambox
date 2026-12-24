@@ -3277,7 +3277,7 @@ void gEGLDC::copiedTextureSize(GLuint texture, int& width, int& height) const {
 	}
 }
 
-void gEGLDC::drawCopiedFrameTexture(GLuint texture, const eRect& dest, const eRect& source, float alpha, bool blend, bool sourcePremultiplied, const gWindowCorners& corners) {
+void gEGLDC::drawCopiedFrameTexture(GLuint texture, const eRect& dest, const eRect& source, float alpha, bool blend, bool sourcePremultiplied, const gRoundedClip* clip, const gWindowCorners& corners) {
 	e2eglScopedTimer timer(m_frame_stats.copy_us);
 	if (!texture || dest.empty() || source.empty())
 		return;
@@ -3320,6 +3320,7 @@ void gEGLDC::drawWindowTexture(GLuint texture, const eRect& dest, const eRect& s
 	const float scale_x = (float)source.width() / dest.width();
 	const float scale_y = (float)source.height() / dest.height();
 	const eRect& window = corners.window;
+	if (!clip || !m_texture_shader.drawClippedCopy(dest, texture, u0, v0, u1, v1, *clip))
 	m_texture_shader.drawTexture(dest.x(), dest.y(), dest.width(), dest.height(), texture, alpha, corners.radius, corners.edges, u0, v0, u1, v1, gTextureShader::alphaTestOff, false,
 		dest.x() + (window.x() - source.x()) / scale_x, dest.y() + (window.y() - source.y()) / scale_y, window.width(), window.height(), false, 0, 1.0f, false, false, scale_x, scale_y);
 }
@@ -4098,9 +4099,22 @@ bool gEGLDC::selectionDamageGesture() const {
 // The list clips its own draws to its rect. A draw that overlaps the list and
 // reaches past it is another window (popup, repaint behind a closing one):
 // the before-frame and the bar would cover it.
-bool gEGLDC::selectionCoveredBy(const eRect& bounds, const eRect& clip) const {
+bool gEGLDC::selectionCoveredBy(const eRect& bounds, const gRegion& clip) const {
 	const eRect list = clampToScreen(bounds);
-	return !list.empty() && clip.intersects(list) && (clip & list) != clip;
+	// Not the clip's bounding box: widgets on both sides of the list span it.
+	return !list.empty() && std::any_of(clip.rects.begin(), clip.rects.end(), [&list, &clip](const eRect& rect) {
+		if (!rect.intersects(list))
+			return false;
+		if ((rect & list) != rect)
+			return true;
+		// Regions are cut into bands: a draw across the top or bottom edge can
+		// be two rectangles that meet there.
+		return std::any_of(clip.rects.begin(), clip.rects.end(), [&list, &rect](const eRect& other) {
+			return other.left() < rect.right() && rect.left() < other.right() &&
+				((rect.top() == list.top() && other.bottom() == list.top()) ||
+				 (rect.bottom() == list.bottom() && other.top() == list.bottom()));
+		});
+	});
 }
 
 GLuint* gEGLDC::frameTextureSlot(GLuint texture) {
@@ -4925,7 +4939,7 @@ void gEGLDC::exec(const gOpcode* opcode) {
 	const bool spinner = opcode->opcode == gOpcode::enableSpinner ||
 		opcode->opcode == gOpcode::disableSpinner || opcode->opcode == gOpcode::incrementSpinner;
 	if (!m_animation_deadline && draws_to_surface && !spinner && m_selection.hasPending() &&
-		selectionCoveredBy(m_selection.pendingBounds(), m_current_clip.extends)) {
+		selectionCoveredBy(m_selection.pendingBounds(), m_current_clip)) {
 		if (e2eglTraceGlEnabled())
 			eDebug("[e2egl:listbox] cancel pending selection by draw over the list");
 		m_selection.interruptCycle();
@@ -4937,7 +4951,7 @@ void gEGLDC::exec(const gOpcode* opcode) {
 		finishEventAnimation(false);
 	} else if (m_animation_deadline && ((draws_to_surface && !liveWindowAnimation) || selection_spec)) {
 		if (draws_to_surface && !spinner && m_event_animation.is_selection && m_event_animation.selection &&
-			selectionCoveredBy(m_event_animation.selection->bounds(), m_current_clip.extends)) {
+			selectionCoveredBy(m_event_animation.selection->bounds(), m_current_clip)) {
 			if (e2eglTraceGlEnabled())
 				eDebug("[e2egl:listbox] cancel by draw over the list");
 			finishEventAnimation(false);
