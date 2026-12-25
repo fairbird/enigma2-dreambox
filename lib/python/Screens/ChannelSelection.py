@@ -387,7 +387,7 @@ class ChannelContextMenu(Screen):
 					if current.type != -1:
 						menu.append(ChoiceEntryComponent("dummy", (_("Add marker"), self.showMarkerInputBox)))
 					if haveBouquets and not csel.movemode:
-						menu.append(ChoiceEntryComponent(key="1", text=(_("Add Sub-Bouquet"), self.showSubBouquetInputBox)))
+						menu.append(ChoiceEntryComponent(key="dummy", text=(_("Add Sub-Bouquet"), self.showSubBouquetInputBox)))
 						self.bouquetInputFunction = self.showSubBouquetInputBox
 					if not csel.movemode:
 						if haveBouquets:
@@ -3045,13 +3045,6 @@ class ChannelSelection(ChannelSelectionBase, ChannelSelectionEdit, ChannelSelect
 			self.channelSelected(doClose=False)
 		else:
 			self.setModeTv()
-		lastservice = eServiceReference(self.lastservice.value)
-		service = self.getCurrentSelection()
-		if config.ParentalControl.servicepinactive.value:
-			if not parentalControl.filesOpened:
-				parentalControl.open()  # Hide the protected services. This can be the selected service as well.
-			if service != lastservice and parentalControl.getProtectionLevel(lastservice.toCompareString()) != -1:
-				service = lastservice  # It was already hidden, so it could not be selected.
 
 	def setModeTv(self):
 		if self.revertMode is None:
@@ -3094,6 +3087,13 @@ class ChannelSelection(ChannelSelectionBase, ChannelSelectionEdit, ChannelSelect
 				self.setModeRadio()
 		else:
 			self.setModeTv()
+		lastservice = eServiceReference(self.lastservice.value)
+		service = self.getCurrentSelection()
+		if config.ParentalControl.servicepinactive.value:
+			if not parentalControl.filesOpened:
+				parentalControl.open()  # Hide the protected services. This can be the selected service as well.
+			if service != lastservice and parentalControl.getProtectionLevel(lastservice.toCompareString()) != -1:
+				service = lastservice  # It was already hidden, so it could not be selected.
 
 		standbyScreen = None
 		doPlay = False
