@@ -475,10 +475,10 @@ def InitLcd():
 		], default="on")
 		if isfile("/proc/stb/fp/power4x7suspend"):
 			config.lcd.power4x7suspend.addNotifier(setPower4x7Suspend)
-		if MACHINEBUILD in ("dm900", "dm920"):
-			standby_default = 4
-		else:
-			standby_default = 1
+		lcd = eDBoxLCD.getInstance()
+		standby_default = lcd.getStandbyBrightness()
+		max_limit = lcd.getMaxBrightness()
+		default_bright = lcd.getDefaultBrightness()
 		if not ilcd.isOled():
 			config.lcd.contrast = ConfigSlider(default=5, limits=(0, 20))
 			config.lcd.contrast.addNotifier(setLCDcontrast)

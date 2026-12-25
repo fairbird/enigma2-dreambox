@@ -202,6 +202,20 @@ AM_CONDITIONAL(HAVE_GRAUTEC8000, test "$BOXTYPE" == dm8000)
 AM_CONDITIONAL(HAVE_GRAUTEC70X0, test "$BOXTYPE" == dm7020hd -o "$MACHINEBUILD" == dm7020hdv2 -o "$MACHINEBUILD" == dm7080)
 AM_CONDITIONAL(LCD_FRAMEBUFFER_MODE, test "$BOXTYPE" == et8500 -o "$BOXTYPE" == et8500s -o "$BOXTYPE" == 8100s)
 
+
+# Display detection override per machine build: LCD_DETECTED_NO forces no display, LCD_DETECTED_YES forces a display.
+AS_CASE(["$MACHINEBUILD"],
+	[dm520|dm525],
+		[AC_DEFINE(LCD_DETECTED_NO, 1, [Define to force no display detection])],
+	[pulse4kmini|ustym4kpro],
+		[AC_DEFINE(LCD_DETECTED_YES, 1, [Define to force display detection])])
+
+# Display brightness defaults per machine build: standby, maximum and default brightness.
+AS_CASE(["$MACHINEBUILD"],
+	[dm900|dm920],
+		[AC_DEFINE(LCD_STANDBY_BRIGHTNESS, 4, [Default display brightness in standby])
+		AC_DEFINE(LCD_DEFAULT_BRIGHTNESS, 8, [Default display brightness])])
+
 AS_IF([test "$MACHINEBUILD" == "dreamone"],[AC_DEFINE(HWDREAMONE, 1,[dreamone])])
 AS_IF([test "$MACHINEBUILD" == "dreamtwo"],[AC_DEFINE(HWDREAMTWO, 1,[dreamtwo])])
 AS_IF([test "$BOXTYPE" == "dm8000"],[AC_DEFINE(HWDM8000, 1,[dm8000])])

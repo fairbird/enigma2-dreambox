@@ -635,7 +635,7 @@ BoxInfo.setItem("LCDSKINSetup", fileExists("/usr/share/enigma2/display") and DIS
 BoxInfo.setItem("LCDMiniTV", fileExists("/proc/stb/lcd/mode"))
 BoxInfo.setItem("LCDMiniTVPiP", BoxInfo.getItem("LCDMiniTV"))
 BoxInfo.setItem("ConfigDisplay", BoxInfo.getItem("FrontpanelDisplay"))
-BoxInfo.setItem("DefaultDisplayBrightness", MACHINEBUILD in ("dm7252s", "dms922x") and 8 or 5)
+BoxInfo.setItem("DefaultDisplayBrightness", MODEL in ("dm7252s", "dms922x") and 8 or 5)
 BoxInfo.setItem("DNSCrypt", fileExists("/usr/bin/dnscrypt-proxy"))
 BoxInfo.setItem("FBLCDDisplay", fileCheck("/proc/stb/fb/sd_detach"))
 BoxInfo.setItem("3DMode", fileCheck("/proc/stb/fb/3dmode") or fileCheck("/proc/stb/fb/primary/3d"))
