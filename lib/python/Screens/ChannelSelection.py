@@ -3396,7 +3396,6 @@ class ChannelSelection(ChannelSelectionBase, ChannelSelectionEdit, ChannelSelect
 				hlen -= 1
 			self.history_pos = hlen - 1
 
-
 	def addPipToHistory(self, path):  # After a PIN dialog or a delay the list can already show another bouquet.
 		if path:
 			servicePath = self.servicePath[:]
