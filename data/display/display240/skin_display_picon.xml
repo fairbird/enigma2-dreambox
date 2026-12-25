@@ -114,9 +114,9 @@
 
 <!-- setup-->
 	<screen name="SetupSummary" position="fill">
-		<widget source="SetupTitle" render="Label" position="top" size="*,61" font="FdLcD;50" horizontalAlignment="center"/>
-		<widget source="SetupEntry" render="Label" foregroundColor="oled6" position="top" size="*,51" font="FdLcD;25" horizontalAlignment="left" />
-		<widget source="SetupValue" render="Label" foregroundColor="oled7" position="top" size="*,51" font="FdLcD;27" horizontalAlignment="left" />
+		<widget source="Title" render="Label" position="top" size="*,61" font="FdLcD;50" horizontalAlignment="center"/>
+		<widget source="entry" render="Label" foregroundColor="oled6" position="top" size="*,51" font="FdLcD;25" horizontalAlignment="left" />
+		<widget source="value" render="Label" foregroundColor="oled7" position="top" size="*,51" font="FdLcD;27" horizontalAlignment="left" />
 	</screen>
 	
 <!-- Blindscan-->
