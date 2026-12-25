@@ -377,7 +377,7 @@ class ChannelContextMenu(Screen):
 				else:
 					append_when_current_valid(current, menu, (_("Enable move mode"), self.toggleMoveMode), level=0, key="6")
 				if haveBouquets and not csel.entry_marked and not csel.movemode and current_root and not (current_root.flags & eServiceReference.isGroup) and current_sel_flags & eServiceReference.isDirectory and csel.isUserBouquetRef(current) and not csel.isFixedUserBouquetRef(current):
-					appendWhenValid(current, menu, (_("Move To Bouquet"), self.moveBouquetSelected))
+					append_when_current_valid(current, menu, (_("Move To Bouquet"), self.moveBouquetSelected), level=0, key="bullet")
 				if not csel.movemode and not inAlternativeList and not csel.channelMoveSelectMode:
 					append_when_current_valid(current, menu, (_("Enable multi selection"), self.startChannelMoveSelect), level=0, key="9")
 				if csel.entry_marked and not inAlternativeList:
@@ -521,7 +521,8 @@ class ChannelContextMenu(Screen):
 			self.close()
 
 	def removeEntry(self):
-		if self.removeFunction and self.csel.servicelist.getCurrent() and self.csel.servicelist.getCurrent().valid():
+		ref = self.csel.servicelist.getCurrent()
+		if self.removeFunction and ref and ref.valid():
 			if self.csel.isSubBouquetRef(ref):
 				# A sub-bouquet can't be restored like a deleted user bouquet, so always ask.
 				self.session.openWithCallback(self.removeFunction, MessageBox, f"{_('Are you sure to remove this bouquet and all its sub-bouquets?')}\n{self.getCurrentSelectionName()}", default=False)
@@ -676,7 +677,7 @@ class ChannelContextMenu(Screen):
 		self.bouquetInputFunction()
 
 	def showSubBouquetInputBox(self):
-		self.session.openWithCallback(self.subBouquetInputCallback, VirtualKeyboard, title=_("Please enter a name for the new sub-bouquet"), text="bouquetname", maxSize=False, visibleWidth=56, type=Input.TEXT)
+		self.session.openWithCallback(self.subBouquetInputCallback, VirtualKeyBoard, title=_("Please enter a name for the new sub-bouquet"), text="bouquetname", maxSize=False, visible_width=56, type=Input.TEXT)
 
 	def subBouquetInputCallback(self, bouquet):
 		if bouquet:
@@ -742,7 +743,7 @@ class ChannelContextMenu(Screen):
 	def showServiceInPiP(self, root=None, ref=None):
 		newservice = ref or self.csel.getCurrentSelection()
 		currentBouquet = root or self.csel.getRoot()
-		if ref and root or (self.PiPAvailable and not self.csel.dopipzap and newservice and newservice.valid() and Components.ParentalControl.parentalControl.isServicePlayable(newservice, boundFunction(self.showServiceInPiP, root=currentBouquet), self.session)):
+		if ref and root or (self.PiPAvailable and not self.csel.dopipzap and newservice and newservice.valid() and parentalControl.isServicePlayable(newservice, boundFunction(self.showServiceInPiP, root=currentBouquet), self.session)):
 			if hasattr(self.session, 'pipshown') and self.session.pipshown and hasattr(self.session, 'pip'):
 				del self.session.pip
 			self.session.pip = self.session.instantiateDialog(PictureInPicture)
@@ -2580,7 +2581,7 @@ class ChannelSelectionBase(Screen):
 					self.setCurrentSelection(ref)
 				if ref and ref.flags & (eServiceReference.isDirectory | eServiceReference.isGroup):  # Never enter a service.
 					self.enterPath(ref)
-				if not self.getMutableList() or Components.ParentalControl.parentalControl.isServicePlayable(ref, self.changeBouquetParentalControlCallback, self.session):
+				if not self.getMutableList() or parentalControl.isServicePlayable(ref, self.changeBouquetParentalControlCallback, self.session):
 					self.changeBouquetParentalControlCallback(ref)
 
 	def changeBouquetParentalControlCallback(self, ref):
@@ -3020,7 +3021,7 @@ class ChannelSelection(ChannelSelectionBase, ChannelSelectionEdit, ChannelSelect
 				self.enterSubservices(lastservice)
 			self.setCurrentSelection(lastservice)
 			ref = self.session.nav.getCurrentlyPlayingServiceOrGroup()
-			if ref and Components.ParentalControl.parentalControl.isProtected(ref):
+			if ref and parentalControl.isProtected(ref):
 				if self.getCurrentSelection() and self.getCurrentSelection() != ref:
 					self.setCurrentSelection(ref)
 		if self.execing:
@@ -3155,7 +3156,7 @@ class ChannelSelection(ChannelSelectionBase, ChannelSelectionEdit, ChannelSelect
 		elif (ref.flags & eServiceReference.flagDirectory) == eServiceReference.flagDirectory:
 			if self.isSubservices(ref):
 				self.enterSubservices()
-			elif Components.ParentalControl.parentalControl.isServicePlayable(ref, boundFunction(self.bouquetParentalControlCallback, self.servicePath[:]), self.session):
+			elif parentalControl.isServicePlayable(ref, boundFunction(self.bouquetParentalControlCallback, self.servicePath[:]), self.session):
 				self.enterPath(ref)
 				self.gotoCurrentServiceOrProvider(ref)
 				self.revertMode = None
@@ -3199,7 +3200,7 @@ class ChannelSelection(ChannelSelectionBase, ChannelSelectionEdit, ChannelSelect
 			# Move to playing service
 			lastservice = eServiceReference(self.lastservice.value)
 			ref = self.session.nav.getCurrentlyPlayingServiceOrGroup()
-			if ref and Components.ParentalControl.parentalControl.isProtected(ref):
+			if ref and parentalControl.isProtected(ref):
 				lastservice = ref
 			if lastservice.valid() and self.getCurrentSelection() != lastservice:
 				self.setCurrentSelection(lastservice)
@@ -3557,7 +3558,7 @@ class ChannelSelection(ChannelSelectionBase, ChannelSelectionEdit, ChannelSelect
 			refstr = ref.toString()
 		else:
 			refstr = ""
-		if refstr != self.lastservice.value and not Components.ParentalControl.parentalControl.isProtected(ref):
+		if refstr != self.lastservice.value and not parentalControl.isProtected(ref):
 			self.lastservice.value = refstr
 			self.lastservice.save()
 
@@ -3614,7 +3615,7 @@ class ChannelSelection(ChannelSelectionBase, ChannelSelectionEdit, ChannelSelect
 			else:
 				lastservice = eServiceReference(self.lastservice.value)
 				ref = self.session.nav.getCurrentlyPlayingServiceOrGroup()
-				if ref and Components.ParentalControl.parentalControl.isProtected(ref):
+				if ref and parentalControl.isProtected(ref):
 					lastservice = ref
 				if lastservice.valid() and self.getCurrentSelection() != lastservice:
 					self.setCurrentSelection(lastservice)
