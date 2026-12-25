@@ -90,7 +90,7 @@ class FactoryReset(ConfigListScreen, Screen):
 				self.timers.append(file)
 			elif file.startswith("bouquets."):
 				self.bouquets.append(file)
-			elif file.startswith("userbouquet."):
+			elif file.startswith(("userbouquet.", "subbouquet.")):
 				self.bouquets.append(file)
 			elif file.endswith(".cache"):
 				self.networks.append(file)
