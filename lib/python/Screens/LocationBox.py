@@ -604,15 +604,15 @@ def MovieLocationBox(session, text, dir, filename="", minFree=None, autoAdd=True
 class TimeshiftLocationBox(LocationBox):
 	def __init__(self, session):
 		LocationBox.__init__(
-				self,
-				session,
-				text=_("Where to save temporary timeshift recordings?"),
-				currDir=config.usage.timeshift_path.value,
-				bookmarks=config.timeshift.allowedPaths,
-				autoAdd=autoAdd,
-				editDir=True,
-				inhibitDirs=defaultInhibitDirs,
-				minFree=1024  # the same requirement is hardcoded in servicedvb.cpp
+			self,
+			session,
+			text=_("Where to save temporary timeshift recordings?"),
+			currDir=config.usage.timeshift_path.value,
+			bookmarks=config.timeshift.allowedPaths,
+			minFree=1024,  # the same requirement is hardcoded in servicedvb.cpp
+			autoAdd=True,
+			editDir=True,
+			inhibitDirs=defaultInhibitDirs
 		)
 		self.skinName = "LocationBox"
 
