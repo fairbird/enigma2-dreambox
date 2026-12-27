@@ -179,10 +179,13 @@ def resolveFilename(scope, base="", path_prefix=None):
 		if not ResolveLists.skin:
 			from Components.config import config  # This import must be here as this module finds the config file as part of the config initialization.
 			skin = dirname(config.skin.primary_skin.value)
+			skinDefault = dirname(config.skin.primary_skin.default)
 			ResolveLists.skin = addIfExists([
 				join(scopeConfig, skin),
 				join(scopeConfig, "skin_common"),
+				join(scopeConfig, skinDefault),
 				join(scopeGUISkin, skin),
+				join(scopeGUISkin, skinDefault),
 				join(scopeGUISkin, f"skin_fallback_{getDesktop(0).size().height()}"),
 				join(scopeGUISkin, "skin_default"),
 				scopeGUISkin  # Deprecate top level of SCOPE_GUISKIN directory to allow a clean up.
@@ -210,6 +213,7 @@ def resolveFilename(scope, base="", path_prefix=None):
 		if not ResolveLists.fonts:
 			from Components.config import config  # This import must be here as this module finds the config file as part of the config initialization.
 			skin = dirname(config.skin.primary_skin.value)
+			skinDefault = dirname(config.skin.primary_skin.default)
 			display = dirname(config.skin.display_skin.value) if hasattr(config.skin, "display_skin") else None
 			resolveList = [
 				join(scopeConfig, "fonts"),
@@ -223,6 +227,10 @@ def resolveFilename(scope, base="", path_prefix=None):
 			resolveList.append(join(scopeConfig, "skin_common"))
 			resolveList.append(join(scopeGUISkin, skin, "fonts"))
 			resolveList.append(join(scopeGUISkin, skin))
+			resolveList.append(join(scopeConfig, skinDefault, "fonts"))
+			resolveList.append(join(scopeConfig, skinDefault))
+			resolveList.append(join(scopeGUISkin, skinDefault, "fonts"))
+			resolveList.append(join(scopeGUISkin, skinDefault))
 			resolveList.append(join(scopeGUISkin, "skin_default", "fonts"))
 			resolveList.append(join(scopeGUISkin, "skin_default"))
 			if display:
