@@ -24,8 +24,8 @@ from Tools.TextBoundary import getTextBoundarySize
 MODULE_NAME = __name__.split(".")[-1]
 
 
-CRASH_LOG_PATTERN = "Enigma2_crash_"
-DEBUG_LOG_PATTERN = "Enigma2_debug_"
+CRASH_LOG_PATTERN = r"^.*-enigma\d?-crash\.log$"
+DEBUG_LOG_PATTERN = r"^.*-enigma\d?-debug\.log$"
 
 
 def get_size(start_path=None):

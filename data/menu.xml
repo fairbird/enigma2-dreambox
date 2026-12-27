@@ -100,7 +100,7 @@
 				</menu>
 				<menu key="logs_menu" level="0" text="Log Manager" description="This menu contains log manager settings." weight="2">
 					<item key="logs_setup" level="2" text="Settings" description="This options for logs setup."><setup setupKey="Logs" /></item>
-					<item key="logs_man" level="2" text="View Log Manager" description="This options for view log setup."><screen module="LogManager" screen="LogManager" /></item>
+					<item key="logs_man" level="2" text="View Log Manager" description="This options for view log files."><screen module="LogManager" screen="LogManager" /></item>
 				</menu>
 				<!-- Menu / Setup / EPG -->
 				<menu key="epg" level="0" text="EPG" description="This menu contains GUI settings." weight="15">
