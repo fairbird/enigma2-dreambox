@@ -701,7 +701,6 @@
 		<item level="2" text="Include DVB details" description="When enabled, extra DVB details will be added to the debug log file." restart="gui" indent="1">config.crash.debugDVB</item>
 		<item level="2" text="Include DVB scan data" description="When enabled, extra DVB scan data will be added to the debug log file." restart="gui" indent="1">config.crash.debugDVBScan</item>
 		<item level="2" text="Include DVB timesync data" description="When enabled, extra DVB time sync data will be added to the debug log file." restart="gui" indent="1">config.crash.debugDVBTime</item>
-		<item level="2" text="Include EPG data" description="When enabled, extra EPG data will be added to the debug log file." indent="1">config.crash.debugEPG</item>
 		<item level="2" text="Include international data" description="When enabled, international language and country information detected during system boot will be added to the debug log file." restart="gui" indent="1">config.crash.debugInternational</item>
 		<item level="2" text="Include keyboard key map data" description="When enabled, available keyboard key map file details will be added to the debug log file." indent="1">config.crash.debugKeyboards</item>
 		<item level="2" text="Include MultiBoot data" description="When enabled, MultiBoot information detected during system boot will be added to the debug log file." restart="gui" indent="1">config.crash.debugMultiBoot</item>
