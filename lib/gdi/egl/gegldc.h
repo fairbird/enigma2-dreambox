@@ -106,6 +106,7 @@ private:
 		int style = 0;
 		int durationMs = 0;
 		bool explicitStyle = false;
+		bool push = false;
 		gAnimationToken completion;
 		PendingWindowAnimation() : active(false), show(true), rect(eRect()) {}
 	};

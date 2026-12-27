@@ -42,6 +42,7 @@ public:
 	eRect source;
 	bool show = true;
 	int style = 0;
+	bool push = false;
 	void compose(gEGLDC& dc, const gAnimationFrame& frame) const override;
 };
 

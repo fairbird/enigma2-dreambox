@@ -3508,6 +3508,8 @@ void gEGLDC::queueWindowAnimation(const gAnimationSpec& spec) {
 	const int animation = window.style < 0 ? effectiveWindowAnimationForRect(rect, m_width, m_height) :
 		clampInt(window.style, 0, E2EGL_WINDOW_ANIMATION_MAX);
 	if (animation > 0 && !rect.empty()) {
+		// A show that follows a pending hide in the same cycle replaces the hidden screen (menu -> setup).
+		const bool push = window.show && m_pending_window_animation.active && !m_pending_window_animation.show;
 		if (m_compactOld && m_pending_window_animation.rect != rect) {
 			deleteCompactTextures();
 			completeAnimation(m_pending_window_animation.completion);
@@ -3537,6 +3539,7 @@ void gEGLDC::queueWindowAnimation(const gAnimationSpec& spec) {
 			m_pending_window_animation.style = animation;
 			m_pending_window_animation.durationMs = window.durationMs;
 			m_pending_window_animation.explicitStyle = explicitStyle;
+			m_pending_window_animation.push = push;
 			if (e2eglTraceGlEnabled())
 				eDebug("[e2egl:animation] pending style=%d explicit=%d show=%d rect=%d,%d %dx%d", animation, explicitStyle, window.show, rect.x(), rect.y(), rect.width(), rect.height());
 		}
@@ -3645,6 +3648,7 @@ bool gEGLDC::runPendingWindowAnimation() {
 	effect->source = source;
 	effect->show = show;
 	effect->style = animation;
+	effect->push = m_pending_window_animation.push;
 	if (startEventAnimation(old_frame, new_frame, use_scene_frames, source, show, duration_ms, effect, animation, false, completion)) {
 		completionGuard.transfer();
 		return true;
