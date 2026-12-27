@@ -317,15 +317,14 @@ int main(int argc, char **argv)
 		constexpr int MAX_SPINNER = 64;
 		std::vector<std::string> paths = {eEnv::resolve("${sysconfdir}/enigma2/spinner")};
 		// Match skin.py when the default skin has not been saved in settings yet.
-		const char *defaultSkin = eModelInformation::getInstance().getValue("smallflash") == "True" ? "Umbra/skin.xml" : "MetrixHD/skin.xml";
-		if (access(eEnv::resolve(std::string("${datadir}/enigma2/") + defaultSkin).c_str(), R_OK))
-			defaultSkin = "skin_default/skin.xml";
+		const char *defaultSkin = "skin_default/skin.xml";
 		const std::string skin = eSimpleConfig::getString("config.skin.primary_skin", defaultSkin);
 		const auto separator = skin.find_last_of('/');
 		if (separator != std::string::npos && separator != 0)
 		{
 			const std::string directory = skin.substr(0, separator);
 			paths.push_back(directory[0] == '/' ? directory + "/spinner" : eEnv::resolve("${datadir}/enigma2/" + directory + "/spinner"));
+			paths.push_back(eEnv::resolve("${datadir}/enigma2/skin_default/spinner"));
 		}
 
 		int frames = 0;
