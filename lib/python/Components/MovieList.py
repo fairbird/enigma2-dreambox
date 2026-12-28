@@ -8,7 +8,7 @@ from Tools.Directories import resolveFilename
 from Screens.LocationBox import defaultInhibitDirs
 import NavigationInstance
 
-from enigma import BT_KEEP_ASPECT_RATIO, BT_SCALE, BT_ALIGN_CENTER, RT_HALIGN_LEFT, RT_HALIGN_RIGHT, RT_VALIGN_CENTER, eListbox, eListboxPythonMultiContent, eServiceCenter, eServiceReference, eSize, eTimer, gFont, iServiceInformation
+from enigma import BT_KEEP_ASPECT_RATIO, BT_SCALE, BT_ALIGN_CENTER, RT_HALIGN_LEFT, RT_HALIGN_RIGHT, RT_VALIGN_CENTER, eListbox, eListboxPythonMultiContent, eServiceCenter, eServiceFactoryFS, eServiceReference, eSize, eTimer, gFont, iServiceInformation
 
 from Components.GUIComponent import GUIComponent
 from Components.Language import alphabeticSortKey
@@ -688,10 +688,17 @@ class MovieList(GUIComponent):
 				from Components.ParentalControl import parentalControl
 				if not parentalControl.sessionPinCached and parentalControl.isProtected(serviceref) and config.ParentalControl.storeservicepin.value != "never" and config.ParentalControl.hideBlacklist.value:
 					continue
-			info = serviceHandler.info(serviceref)
-			if info is None:
+			path = serviceref.getPath()
+			if serviceref.flags & eServiceReference.isIdleFileLink:
+				serviceref.flags &= ~eServiceReference.isIdleFileLink
 				info = justStubInfo
-			begin = info.getInfo(serviceref, iServiceInformation.sTimeCreate)
+				begin = 0
+			else:
+				info = serviceHandler.info(serviceref)
+				if info is None:
+					info = justStubInfo
+				idle = bool(serviceref.flags & eServiceReference.mustDescent) and eServiceFactoryFS.isIdleAutomount(path)
+				begin = 0 if idle else info.getInfo(serviceref, iServiceInformation.sTimeCreate)
 			if serviceref.flags & eServiceReference.mustDescent:
 				self.list.append((serviceref, info, begin, -1))
 				numberOfDirs += 1
