@@ -83,6 +83,8 @@ enigma.eProfileWrite("International")
 from Components.International import international
 
 config.misc.locale = ConfigText(default="en_US")
+config.misc.locale.saveForced = True  # This is read from the settings file by /etc/profile.d/locale.sh.
+config.misc.locale.save()
 config.misc.locale.addNotifier(localeNotifier)
 config.misc.language = ConfigText(default=international.getLanguage("en_US"))
 config.misc.country = ConfigText(default=international.getCountry("en_US"))
