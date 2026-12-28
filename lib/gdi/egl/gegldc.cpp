@@ -1237,6 +1237,7 @@ bool gEGLDC::runSurfaceOperation(const std::function<bool(gTextureManager&)>& op
 	if (runOnRenderThread([&]() { result = runSurfaceOperation(operation); }))
 		return result;
 	std::lock_guard<std::recursive_mutex> lock(m_egl_mutex);
+	endTextureTarget();
 	if (m_graphics_suspended || !isInitialized() || !makeCurrent() || !gles::isGLES3())
 		return false;
 	flushFillBatch();
@@ -1539,6 +1540,8 @@ int gEGLDC::scaleSurfaceCeilY(int value) const {
 }
 
 bool gEGLDC::currentFramebufferUsesSurface() const {
+	if (!m_texture_target.isEmpty())
+		return false;
 	if (currentFramebufferIsScene())
 		return sceneFramebufferUsesSurfaceScale();
 
@@ -1555,6 +1558,10 @@ void gEGLDC::setGlScissor(const eRect& rect) {
 #ifdef GEGLDC_CHECK_STATE
 	checkTrackedState();
 #endif
+	if (!m_texture_target.isEmpty()) {
+		glScissor(rect.x(), rect.y(), rect.width(), rect.height()); // y-up texture projection
+		return;
+	}
 	if (currentFramebufferIsScene()) {
 		const eRect scene_rect = logicalToSceneRect(rect);
 		glScissor(scene_rect.x(), m_scene_frame_height - scene_rect.bottom(), scene_rect.width(), scene_rect.height());
@@ -1674,7 +1681,7 @@ void gEGLDC::drawRegion(const gRegion& region, const gRGB& color, bool blend, bo
 	unsigned int drawn_rects = 0;
 	unsigned long long drawn_pixels = 0;
 	for (unsigned int i = 0; i < region.rects.size(); ++i) {
-		eRect area = region.rects[i] & eRect(0, 0, m_width, m_height);
+		eRect area = region.rects[i] & drawBounds();
 		if (!area.empty()) {
 			logColorOp("fill", area, color, use_blend);
 			appendColoredRectVertices(m_fill_batch_buffer, area, color);
@@ -1966,7 +1973,7 @@ void gEGLDC::executeRectangle(const gOpcode* op, const eRect& area, const gRegio
 		std::vector<float> vertices;
 		vertices.reserve(clip.rects.size() * 12);
 		for (unsigned int i = 0; i < clip.rects.size(); ++i) {
-			eRect draw = clip.rects[i] & area & eRect(0, 0, m_width, m_height);
+			eRect draw = clip.rects[i] & area & drawBounds();
 			if (!draw.empty()) {
 				logColorOp("rect", draw, m_background_color_rgb, blend_rect);
 				appendRectVertices(vertices, draw);
@@ -2019,7 +2026,7 @@ void gEGLDC::drawRoundedSolidRect(const gRegion& clip, const eRect& area, int ra
 	// The pieces are disjoint and cut to visible pixels, so no draw needs a scissor.
 	glDisable(GL_SCISSOR_TEST);
 	for (const eRect& clip_rect : clip.rects) {
-		const eRect visible = clip_rect & area & eRect(0, 0, m_width, m_height);
+		const eRect visible = clip_rect & area & drawBounds();
 		if (visible.empty())
 			continue;
 		for (const eRect& band : bands) {
@@ -2046,7 +2053,7 @@ void gEGLDC::drawRoundedSolidRect(const gRegion& clip, const eRect& area, int ra
 void gEGLDC::executeClear(const gOpcode*) {
 	e2eglScopedTimer timer(m_frame_stats.clear_us);
 	if (m_background_color_rgb.a == 255) {
-		const eRect full_frame(0, 0, m_width, m_height);
+		const eRect full_frame = drawBounds();
 		++m_frame_stats.clear_ops;
 		glDisable(GL_BLEND);
 		if (regionCoversRect(m_current_clip, full_frame)) {
@@ -2184,7 +2191,7 @@ void gEGLDC::executeBlit(const gOpcode* opcode) {
 	}
 
 	const bool has_clip = !m_draw_clip.rects.empty();
-	const eRect visible = pos & eRect(ePoint(0, 0), size());
+	const eRect visible = pos & drawBounds();
 	// Keep the clip rectangles separate. Scaled blits round source
 	// coordinates for each rectangle independently.
 	auto out = m_draw_clip.rects.begin();
@@ -2283,8 +2290,7 @@ void gEGLDC::drawPixmap(gPixmap* pixmap, const eRect& pos, int flags) {
 	if (!tex_id)
 		return;
 
-	eRect screen(ePoint(0, 0), size());
-	eRect area = dest & screen;
+	eRect area = dest & drawBounds();
 	if (!(flags & gPixmap::blitScale) && pos.size().isValid())
 		area &= pos;
 	if (area.empty())
@@ -2402,6 +2408,7 @@ bool gEGLDC::readOSDToBGRA(std::vector<unsigned char>& pixels, int& width, int& 
 	height = 0;
 
 	std::lock_guard<std::recursive_mutex> lock(m_egl_mutex);
+	endTextureTarget();
 	if (!isInitialized() || m_egl_display == EGL_NO_DISPLAY || m_egl_surface == EGL_NO_SURFACE || m_egl_context == EGL_NO_CONTEXT)
 		return false;
 
@@ -2729,7 +2736,8 @@ void gEGLDC::checkTrackedState() {
 			eWarning("[gEGLDC] tracked framebuffer %u, GL has %d", m_bound_framebuffer, framebuffer);
 		m_bound_framebuffer = framebuffer;
 	}
-	if (!m_scene_viewport_set)
+	// A texture target has its own viewport and restores this one.
+	if (!m_scene_viewport_set || m_texture_target_surface)
 		return;
 	GLint viewport[4] = {};
 	glGetIntegerv(GL_VIEWPORT, viewport);
@@ -4317,6 +4325,7 @@ bool gEGLDC::canStepAnimationBetweenOpcodes() const
 void gEGLDC::renderAnimationFrame()
 {
 	std::lock_guard<std::recursive_mutex> lock(m_egl_mutex);
+	endTextureTarget();
 	const unsigned long long retry_us = m_osd_retry_us.load();
 	if (retry_us) {
 		// Restore under the old viewport before the next frame. gRC may wake for
@@ -4334,6 +4343,7 @@ void gEGLDC::renderAnimationFrame()
 void gEGLDC::renderEventFrame()
 {
 	std::lock_guard<std::recursive_mutex> lock(m_egl_mutex);
+	endTextureTarget();
 	if (!m_animation_deadline)
 		return;
 	if (m_graphics_suspended || !isInitialized() || !makeCurrent()) {
@@ -4595,7 +4605,7 @@ void gEGLDC::renderGlyph(const ePoint& pos, gPixmap* glyph_mask, const gRGB& col
 
 	const gRegion& clip = textClip ? *textClip : m_current_clip;
 	const eRect glyph_bounds(pos.x(), pos.y(), glyph_mask->size().width(), glyph_mask->size().height());
-	const eRect screen_bounds(0, 0, m_width, m_height);
+	const eRect screen_bounds = drawBounds();
 	if (clip.empty() || !glyph_bounds.intersects(clip.extends) || !glyph_bounds.intersects(screen_bounds))
 		return;
 	recoverFontAtlas();
@@ -4820,6 +4830,7 @@ void gEGLDC::flushTextBatch() {
 
 void gEGLDC::exec(const gOpcode* opcode) {
 	std::lock_guard<std::recursive_mutex> lock(m_egl_mutex);
+	endTextureTarget();
 
 	if (!m_render_thread_known) {
 		m_render_thread = pthread_self();
@@ -4952,6 +4963,206 @@ void gEGLDC::exec(const gOpcode* opcode) {
 	}
 
 	switch (opcode->opcode) {
+		case gOpcode::flush:
+		case gOpcode::flip:
+			executeFlush(opcode, draw_start_us, liveWindowAnimation);
+			draw_time_recorded = true;
+			break;
+
+		case gOpcode::startAnimation:
+			flushTextBatch();
+			queueAnimation(opcode);
+			break;
+
+		default:
+			drawOpcode(opcode);
+			break;
+	}
+
+	if (!draw_time_recorded)
+		m_frame_stats.draw_us += e2eglNowUs() - draw_start_us;
+
+	releaseCurrent();
+}
+
+// The draw time ends here: presenting is not part of it.
+void gEGLDC::executeFlush(const gOpcode* opcode, unsigned long long drawStartUs, bool liveWindowAnimation) {
+	flushTextBatch();
+	m_frame_stats.draw_us += e2eglNowUs() - drawStartUs;
+	if (liveWindowAnimation && m_animation_deadline) {
+		presentLiveWindowUpdate();
+	} else {
+		presentFlush();
+		m_selection.endCycle();
+	}
+	gDC::exec(opcode);
+}
+
+void gEGLDC::presentLiveWindowUpdate() {
+	if (m_event_animation.compact && m_event_animation.show) {
+		if (!captureSceneTexture(m_compactNew, m_event_animation.source))
+			finishEventAnimation(true);
+		else
+			m_event_animation.newFrame = m_compactNew;
+	}
+	presentEventUpdate();
+}
+
+// Shows what a flush completed: a queued transition, the running event
+// animation with this flush folded in, or the plain frame.
+void gEGLDC::presentFlush() {
+	// A window transition repaints the gesture's surface.
+	if (m_pending_window_animation.active && selectionDamageGesture())
+		finishEventAnimation(false);
+	if (runPendingWindowAnimation() || runPendingSelectionTransition())
+		return;
+	if (m_animation_deadline && m_event_animation.selection && m_event_animation.scene) {
+		// Present even an empty flush through the effect; a plain flip shows the final row.
+		m_event_animation.newFrame = m_scene_frame_texture;
+		m_selection.clearRepaint();
+		presentEventUpdate();
+	} else if (m_selection.repaintPending() && selectionDamageGesture()) {
+		foldSelectionRepaint();
+	} else if (m_vsync.period() && selectionDamageGesture()) {
+		// A deferred update may have left the bar erased; a plain flip would show that.
+		presentEventUpdate();
+	} else {
+		if (m_selection.repaintPending())
+			finishEventAnimation(false);
+		// Same invariant as flip(): a running animation owns m_last_frame_texture.
+		if (!m_animation_deadline && !m_frame_capture_hold && !m_preserved_swap && !sceneFramebufferActive())
+			capturePresentedFrame();
+		flip();
+	}
+}
+
+// Folds the repainted part of the list into the after-frame.
+void gEGLDC::foldSelectionRepaint() {
+	GLuint* after = frameTextureSlot(m_event_animation.newFrame);
+	const eRect dirty = m_selection.dirty();
+	if (!dirty.empty() && (!after || !copyFrameRectToTexture(*after, dirty) || !selectionDamageGesture())) {
+		finishEventAnimation(false);
+		flip();
+		return;
+	}
+	if (e2eglTraceGlEnabled() && !dirty.empty())
+		eDebug("[e2egl:listbox] capture reason=repaint rect=%d,%d %dx%d", dirty.x(), dirty.y(), dirty.width(), dirty.height());
+	m_selection.clearRepaint();
+	presentEventUpdate();
+}
+
+namespace {
+// Widget snapshots: state opcodes stay on this DC, drawing runs on the GPU into the
+// snapshot texture. Without a texture the snapshot is painted by the CPU instead.
+class gEGLSnapshotDC : public gDC {
+	ePtr<gEGLDC> m_egl;
+	bool m_cpu = false;
+
+public:
+	gEGLSnapshotDC(gEGLDC* egl, gPixmap* image) : gDC(image), m_egl(egl) {}
+	void exec(const gOpcode* opcode) override {
+		if (m_cpu || opcodeCanRunWithoutEGLContext(opcode->opcode) || opcode->opcode == gOpcode::flush || opcode->opcode == gOpcode::flip) {
+			gDC::exec(opcode);
+			return;
+		}
+		switch (m_egl->drawToTexture(*this, opcode)) {
+			case gEGLDC::TextureDraw::drawn:
+				return;
+			case gEGLDC::TextureDraw::lost:
+				discardOpcode(opcode);
+				return;
+			case gEGLDC::TextureDraw::unavailable:
+				m_cpu = true;
+				gDC::exec(opcode);
+				return;
+		}
+	}
+};
+} // namespace
+
+ePtr<gDC> gEGLDC::createSnapshotDC(const eSize& size, ePtr<gPixmap>& image) {
+	image = new gPixmap(size, 32, gPixmap::accelNever);
+	return new gEGLSnapshotDC(this, image);
+}
+
+gEGLDC::TextureDraw gEGLDC::drawToTexture(gDC& dc, const gOpcode* opcode) {
+	std::lock_guard<std::recursive_mutex> lock(m_egl_mutex);
+	ePtr<gPixmap> image;
+	dc.getPixmap(image);
+	gUnmanagedSurface* surface = image ? image->surface : nullptr;
+	const bool started = surface && surface->gl_framebuffer_id;
+	if (!surface || surface != m_texture_target_surface || surface->gl_framebuffer_id != m_bound_framebuffer)
+		endTextureTarget();
+	if (m_graphics_suspended || !isInitialized() || !makeCurrent())
+		return started ? TextureDraw::lost : TextureDraw::unavailable;
+	if (!m_texture_target_surface) {
+		if (!m_texture_manager.ensureRenderTexture(surface))
+			return started ? TextureDraw::lost : TextureDraw::unavailable;
+		beginTextureTarget(image);
+	}
+	swapDrawState(dc);
+	drawOpcode(opcode);
+	swapDrawState(dc);
+	surface->gl_content_valid = true;
+	surface->cpu_content_valid = false;
+	return TextureDraw::drawn;
+}
+
+// Each render target switch submits the pending GPU job, so consecutive
+// snapshot opcodes keep the texture bound until the next screen access.
+void gEGLDC::beginTextureTarget(gPixmap* image) {
+	gUnmanagedSurface* surface = image->surface;
+	flushTextBatch();
+	flushFillBatch();
+	m_texture_target_previous_framebuffer = m_bound_framebuffer;
+	glGetIntegerv(GL_VIEWPORT, m_texture_target_previous_viewport);
+	bindFramebuffer(surface->gl_framebuffer_id);
+	glViewport(0, 0, surface->x, surface->y);
+	m_texture_target = eSize(surface->x, surface->y);
+	m_texture_target_surface = surface;
+	m_texture_target_image = image;
+	m_basic_shader.setFramebufferResolution((float)surface->x, (float)surface->y);
+	m_advanced_shader.setFramebufferResolution((float)surface->x, (float)surface->y);
+	m_texture_shader.setFramebufferResolution((float)surface->x, (float)surface->y);
+	m_text_shader.setFramebufferResolution((float)surface->x, (float)surface->y);
+}
+
+void gEGLDC::endTextureTarget() {
+	if (!m_texture_target_surface)
+		return;
+	flushTextBatch();
+	flushFillBatch();
+	m_basic_shader.setResolution((float)m_width, (float)m_height);
+	m_advanced_shader.setResolution((float)m_width, (float)m_height);
+	m_texture_shader.setResolution((float)m_width, (float)m_height);
+	m_text_shader.setResolution((float)m_width, (float)m_height);
+	m_texture_target = eSize();
+	m_texture_target_surface = nullptr;
+	bindFramebuffer(m_texture_target_previous_framebuffer);
+	const GLint* v = m_texture_target_previous_viewport;
+	glViewport(v[0], v[1], v[2], v[3]);
+	m_texture_target_image = nullptr;
+}
+
+// Without a current context nothing can be flushed or rebound.
+void gEGLDC::dropTextureTarget() {
+	if (!m_texture_target_surface)
+		return;
+	m_text_batch_buffer.clear();
+	m_text_batch_rects.clear();
+	m_text_batch_bounds_valid = false;
+	m_fill_batch_buffer.clear();
+	m_fill_batch_bounds = eRect::emptyRect();
+	m_fill_batch_valid = false;
+	m_texture_target = eSize();
+	m_texture_target_surface = nullptr;
+	m_texture_target_image = nullptr;
+}
+
+// Draws one opcode into the bound framebuffer. Animation and scene
+// bookkeeping stays in exec(); texture targets call this directly.
+void gEGLDC::drawOpcode(const gOpcode* opcode) {
+	switch (opcode->opcode) {
 		case gOpcode::fill:
 		{
 			eRect area = opcode->parm.fill->area;
@@ -5004,6 +5215,8 @@ void gEGLDC::exec(const gOpcode* opcode) {
 			const auto& transition = *opcode->parm.blitTransition;
 			GLuint current = m_texture_manager.getTexture(transition.content->after);
 			GLuint previous = m_texture_manager.getTexture(transition.content->before);
+			if (!current)
+				transition.content->failed = true;
 			eRect position = transition.position;
 			position.moveBy(m_current_offset);
 			if (current && !position.empty()) {
@@ -5045,65 +5258,6 @@ void gEGLDC::exec(const gOpcode* opcode) {
 			delete opcode->parm.fill;
 			break;
 
-		case gOpcode::flush:
-		case gOpcode::flip:
-			flushTextBatch();
-			m_frame_stats.draw_us += e2eglNowUs() - draw_start_us;
-			draw_time_recorded = true;
-			if (liveWindowAnimation && m_animation_deadline) {
-				if (m_event_animation.compact && m_event_animation.show) {
-					if (!captureCompactTexture(m_compactNew, m_event_animation.source))
-						finishEventAnimation(true);
-					else
-						m_event_animation.newFrame = m_compactNew;
-				}
-				renderEventFrame();
-				gDC::exec(opcode);
-				break;
-			}
-			// A window transition repaints the gesture's surface.
-			if (m_pending_window_animation.active && selectionDamageGesture())
-				finishEventAnimation(false);
-			if (!runPendingWindowAnimation() && !runPendingSelectionTransition()) {
-				if (m_animation_deadline && m_event_animation.selection && m_event_animation.scene) {
-					// Present even an empty flush through the effect; a plain flip shows the final row.
-					m_event_animation.newFrame = m_scene_frame_texture;
-					m_selection.clearRepaint();
-					m_animation_deadline = e2eglNowUs();
-					renderEventFrame();
-				} else if (m_selection.repaintPending() && selectionDamageGesture()) {
-					// Fold the repainted part of the list into the after-frame.
-					GLuint* after = frameTextureSlot(m_event_animation.newFrame);
-					const eRect dirty = m_selection.dirty();
-					if (!dirty.empty() && (!after || !copyFrameRectToTexture(*after, dirty) || !selectionDamageGesture())) {
-						finishEventAnimation(false);
-						flip();
-					} else {
-						if (e2eglTraceGlEnabled() && !dirty.empty())
-							eDebug("[e2egl:listbox] capture reason=repaint rect=%d,%d %dx%d",
-								dirty.x(), dirty.y(), dirty.width(), dirty.height());
-						m_selection.clearRepaint();
-						m_animation_deadline = e2eglNowUs();
-						renderEventFrame();
-					}
-				} else {
-					if (m_selection.repaintPending())
-						finishEventAnimation(false);
-					// Same invariant as flip(): a running animation owns m_last_frame_texture.
-					if (!m_animation_deadline && !m_frame_capture_hold && !m_preserved_swap && !sceneFramebufferActive())
-						capturePresentedFrame();
-					flip();
-				}
-			}
-			m_selection.endCycle();
-			gDC::exec(opcode);
-			break;
-
-		case gOpcode::startAnimation:
-			flushTextBatch();
-			queueAnimation(opcode);
-			break;
-
 		default:
 			if (!opcodeCanKeepPendingText(opcode->opcode))
 				flushTextBatchForReason(textFlushState);
@@ -5117,11 +5271,6 @@ void gEGLDC::exec(const gOpcode* opcode) {
 			}
 			break;
 	}
-
-	if (!draw_time_recorded)
-		m_frame_stats.draw_us += e2eglNowUs() - draw_start_us;
-
-	releaseCurrent();
 }
 
 std::string gEGLDC::getGraphicsWindowProvider() const
@@ -5216,6 +5365,7 @@ bool gEGLDC::releaseGraphics(bool releaseClient)
 		return result;
 
 	std::lock_guard<std::recursive_mutex> lock(m_egl_mutex);
+	endTextureTarget();
 
 	if (m_graphics_suspended)
 		return true;
@@ -5351,6 +5501,7 @@ bool gEGLDC::resumeGraphics()
 		return result;
 
 	std::lock_guard<std::recursive_mutex> lock(m_egl_mutex);
+	endTextureTarget();
 
 	if (!m_graphics_suspended)
 		return true;
@@ -5423,6 +5574,7 @@ bool gEGLDC::setOSDPosition(int left, int top, int width, int height)
 		return result;
 
 	std::lock_guard<std::recursive_mutex> lock(m_egl_mutex);
+	endTextureTarget();
 	// Always true: false makes eAVControl also program the hardware scaler.
 	// A newer rect replaces a waiting one but keeps its attempt count.
 	m_osd_pending = eRect(left, top, width, height);
@@ -5723,6 +5875,10 @@ void gEGLDC::cleanupEGL() {
 	// Release every shader here, including partially initialized ones.
 	const bool contextCurrent = m_egl_display != EGL_NO_DISPLAY && m_egl_context != EGL_NO_CONTEXT &&
 		m_egl_surface != EGL_NO_SURFACE && eglMakeCurrent(m_egl_display, m_egl_surface, m_egl_surface, m_egl_context);
+	if (contextCurrent)
+		endTextureTarget();
+	else
+		dropTextureTarget();
 	m_basic_shader.release(contextCurrent);
 	m_advanced_shader.release(contextCurrent);
 	m_texture_shader.release(contextCurrent);
@@ -5796,6 +5952,7 @@ void gEGLDC::setResolution(int xres, int yres, int bpp) {
 		return;
 
 	std::lock_guard<std::recursive_mutex> lock(m_egl_mutex);
+	endTextureTarget();
 
 	int surface_xres = xres;
 	int surface_yres = yres;
@@ -5995,6 +6152,7 @@ void gEGLDC::refresh() {
 		return;
 
 	std::lock_guard<std::recursive_mutex> lock(m_egl_mutex);
+	endTextureTarget();
 
 	if (!isInitialized() || m_egl_display == EGL_NO_DISPLAY || m_egl_context == EGL_NO_CONTEXT)
 		return;
@@ -6150,6 +6308,7 @@ void gEGLDC::refresh() {
 
 void gEGLDC::flip() {
 	std::lock_guard<std::recursive_mutex> lock(m_egl_mutex);
+	endTextureTarget();
 
 	if (isInitialized() && m_egl_display != EGL_NO_DISPLAY && m_egl_surface != EGL_NO_SURFACE) {
 		bool already_current;
