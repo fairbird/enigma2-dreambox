@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
-
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
+from ipaddress import ip_address
 from json import JSONDecodeError, loads
 from os import chmod, listdir, makedirs, open as osOpen, readlink, remove, replace, rmdir, symlink
 from os.path import abspath, basename, dirname, exists, isdir, islink, ismount, join, lexists, realpath
@@ -12,7 +13,6 @@ from shutil import copy2
 from socket import AF_UNIX, SOCK_STREAM, gethostbyname, gethostname, socket
 from subprocess import DEVNULL, check_output
 from uuid import uuid4
-from collections.abc import Callable
 from twisted.internet import reactor
 
 from enigma import e2avahi_set_debug, eNetworkServiceBrowser, eTimer
@@ -1111,6 +1111,8 @@ class InterfacesFile:
 				elif len(tokens_inner) >= 3 and tokens_inner[0] == "Only" and tokens_inner[1] == "WakeOnWiFi":
 					wakeOnWiFiIfaces.add(tokens_inner[2])
 					continue
+				elif current is not None and not current.enabled:
+					line = inner
 				else:
 					disabled = False
 					continue
@@ -1199,7 +1201,7 @@ class InterfacesFile:
 					if ip:
 						current.dnsServers.append(ip)
 			elif kw in ("pre-up", "pre-down", "post-up", "post-down", "up", "down"):
-				current.extraLines.append(raw.strip())
+				current.extraLines.append(line)
 		return result, autoIfaces, wakeOnWiFiIfaces
 
 	def serialize(self, connectionsByAdapter: dict[str, list[Connection]], adapterEnabledMap: dict[str, bool] | None = None) -> list[str]:
@@ -1752,7 +1754,7 @@ class NetworkMountRepository:
 				return _("/media/hdd is reserved by another device in /etc/fstab. Change that device's mount point first.")
 		mountLines = fileReadLines(self.MOUNTS_PATH, default=None, source=MODULE_NAME)
 		if mountLines is None:
-			return _("Unable to check existing mounts. HDD replacement was not changed.")
+			return _("Error: Unable to check existing mounts so the HDD replacement has not been changed!")
 		sameFstabMount = False
 		for line in mountLines:
 			fields = line.split()
@@ -2203,7 +2205,12 @@ class NetworkMountRepository:
 
 	@staticmethod
 	def credentialsPath(hostname):
-		return f"/etc/enigma2/{hostname.strip().split(".")[0].upper()}.cache"
+		hostname = hostname.strip()
+		try:
+			ip_address(hostname)
+		except ValueError:
+			hostname = hostname.split(".")[0]
+		return f"/etc/enigma2/{hostname.upper()}.cache"
 
 	def credentialsGet(self, hostname):
 		data = {}
@@ -2213,27 +2220,26 @@ class NetworkMountRepository:
 					data = pickleLoad(fd)
 			except Exception:
 				pass
+			if not isinstance(data, dict):
+				data = {}
 		return data.get("username"), data.get("password", "")
-		return {"username": username, "password": password} if username or password else {}
 
 	def credentialsSave(self, hostname, username, password):
-		if not hostname:
-			return
-		path = self.credentialsPath(hostname)
-		try:
-			with open(path, "wb") as fd:
-				pickleDump({"username": username, "password": password}, fd, -1)
-			chmod(path, 0o600)  # contains a plaintext password
-		except OSError as err:
-			print(f"[{MODULE_NAME}] Error {err.errno}: Error writing '{path}'!  ({err.strerror})")
+		if hostname:
+			path = self.credentialsPath(hostname)
+			try:
+				with open(path, "wb") as fd:
+					pickleDump({"username": username, "password": password}, fd, -1)
+				chmod(path, 0o600)  # contains a plaintext password
+			except OSError as err:
+				print(f"[{MODULE_NAME}] Error {err.errno}: Error writing '{path}'!  ({err.strerror})")
 
 	def credentialsClear(self, hostname):
-		if not hostname:
-			return
-		try:
-			remove(self.credentialsPath(hostname))
-		except OSError:
-			pass
+		if hostname:
+			try:
+				remove(self.credentialsPath(hostname))
+			except OSError:
+				pass
 
 
 class NetworkCheck:
