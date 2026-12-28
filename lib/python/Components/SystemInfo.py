@@ -242,13 +242,9 @@ class BoxInformation:  # To maintain data integrity class variables should not b
 	def getCPUBrand(self):
 		socFamily = self.getItem("socfamily")
 		if self.getItem("AmlogicFamily"):
-			result = _("Amlogic")
-		elif self.getItem("HiSilicon"):
-			result = _("HiSilicon")
-		elif socFamily.startswith("smp"):
-			result = _("Sigma Designs")
-		elif socFamily.startswith("bcm") or self.getItem("brand") == "rpi":
-			result = _("Broadcom")
+			result = "Amlogic"
+		elif socFamily.startswith("bcm"):
+			result = "Broadcom"
 		else:
 			print("[BoxInfo] Error: No CPU brand!")
 			result = _("Undefined")
