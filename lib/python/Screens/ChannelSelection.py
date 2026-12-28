@@ -2585,6 +2585,8 @@ class ChannelSelectionBase(Screen):
 					self.changeBouquetParentalControlCallback(ref)
 
 	def changeBouquetParentalControlCallback(self, ref):
+		if not self.servicePath or self.servicePath[-1] != ref:
+			self.enterPath(ref)
 		self.enterPath(ref)
 		self.revertMode = None
 		if config.usage.changebouquet_set_history.value and self.shown:
