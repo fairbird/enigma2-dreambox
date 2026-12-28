@@ -11,7 +11,7 @@ void WindowEffect::compose(gEGLDC& dc, const gAnimationFrame& frame) const {
 	const eRect fullFrame(0, 0, dc.m_width, dc.m_height);
 	// The new window replaces the hidden screen: the old screen leaves while the new one arrives.
 	if (show && push)
-		dc.drawAnimatedWindowTexture(frame.before, fullFrame, 1.0f - frame.progress, false, style);
+		dc.drawAnimatedWindowTexture(frame.before, fullFrame, 1.0f - frame.progress, false, style, {});
 	else
 		dc.drawCopiedFrameTexture(show ? frame.before : frame.after, fullFrame, fullFrame, 1.0f, false);
 	dc.drawAnimatedWindowTexture(show ? frame.after : frame.before, source, visible, show, style, corners);
