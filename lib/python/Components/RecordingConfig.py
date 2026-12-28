@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+from enigma import eSettings
 from Components.config import ConfigNumber, ConfigYesNo, ConfigSubsection, ConfigSelection, config
 
 
@@ -21,3 +22,8 @@ def InitRecordingConfig():
 	config.recording.zap_record_service_in_standby = ConfigYesNo(default=False)
 	config.recording.offline_decode_delay = ConfigNumber(default=1000)
 	config.recording.timer_default_type = ConfigSelection(choices=[("zap", _("zap")), ("record", _("record")), ("zap+record", _("zap and record"))], default="record")
+	def setIptvSingleConnection(configElement):
+		eSettings.setIptvSingleConnection(configElement.value)
+
+	config.recording.iptv_single_connection = ConfigYesNo(default=False)
+	config.recording.iptv_single_connection.addNotifier(setIptvSingleConnection)

@@ -4,7 +4,8 @@
 #include <lib/dvb/db.h>
 #include <lib/dvb/epgcache.h>
 #include <lib/dvb/metaparser.h>
-#include <lib/base/nconfig.h> 
+#include <lib/base/nconfig.h>
+#include <lib/base/esettings.h>
 #include <lib/base/httpstream.h>
 #include <fcntl.h>
 #include <time.h>
@@ -322,9 +323,12 @@ int eDVBServiceRecord::doPrepare()
 
 				m_record_ecm = false;
 				servicetype = eDVBServicePMTHandler::streamclient;
-				eHttpStream *f = new eHttpStream();
-				f->open(m_ref.path.c_str());
-				source = ePtr<iTsSource>(f);
+				ePtr<eDVBResourceManager> res_mgr;
+				if (!eSettings::iptv_single_connection || m_descramble || eDVBResourceManager::getInstance(res_mgr) || !res_mgr->findStreamChannel(m_ref.path)) {
+					eHttpStream* f = new eHttpStream();
+					f->open(m_ref.path.c_str());
+					source = ePtr<iTsSource>(f);
+				}
 			}
 			else
 			{
