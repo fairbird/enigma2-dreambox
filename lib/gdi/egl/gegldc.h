@@ -106,6 +106,7 @@ private:
 		int style = 0;
 		int durationMs = 0;
 		bool explicitStyle = false;
+		gWindowCorners corners;
 		bool push = false;
 		gAnimationToken completion;
 		PendingWindowAnimation() : active(false), show(true), rect(eRect()) {}
@@ -163,7 +164,7 @@ private:
 	GLuint m_compactNew = 0;
 	bool captureCompactTexture(GLuint& texture, const eRect& source);
 	void deleteCompactTextures();
-	void drawCompactTexture(GLuint texture, const eRect& dest, float alpha, bool blend);
+	void drawCompactTexture(GLuint texture, const eRect& dest, const eRect& source, float alpha, bool blend, const gWindowCorners& corners = {});
 	GLuint m_last_frame_texture;
 	GLuint m_animation_frame_texture;
 	GLuint m_scene_frame_texture;
@@ -402,11 +403,12 @@ private:
 	bool runPendingSelectionTransition();
 	void drawBar(const eRect& area, const gBarStyle& bar);
 	void copiedTextureSize(GLuint texture, int& width, int& height) const;
-	void drawCopiedFrameTexture(GLuint texture, const eRect& dest, const eRect& source, float alpha, bool blend, bool sourcePremultiplied = false);
+	void drawCopiedFrameTexture(GLuint texture, const eRect& dest, const eRect& source, float alpha, bool blend, bool sourcePremultiplied = false, const gWindowCorners& corners = {});
+	void drawWindowTexture(GLuint texture, const eRect& dest, const eRect& source, float alpha, const gWindowCorners& corners, float u0, float v0, float u1, float v1);
 	eRect animatedWindowDestRect(const eRect& source, float visible_progress, bool show, int animation, float* alpha = 0) const;
 	eRect stripedWindowDamageRect(const eRect& source) const;
-	void drawAnimatedWindowTexture(GLuint texture, const eRect& source, float visible_progress, bool show, int animation);
-	void drawStripedWindowTexture(GLuint texture, const eRect& source, float visible_progress);
+	void drawAnimatedWindowTexture(GLuint texture, const eRect& source, float visible_progress, bool show, int animation, const gWindowCorners& corners);
+	void drawStripedWindowTexture(GLuint texture, const eRect& source, float visible_progress, const gWindowCorners& corners);
 	eRect clampToScreen(const eRect& rect) const;
 	eRect currentSpinnerRect() const;
 	gPixmap* currentSpinnerBackground() const;

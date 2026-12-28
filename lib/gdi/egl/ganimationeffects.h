@@ -23,6 +23,13 @@ struct gBarStyle {
 	ePtr<gPixmap> pixmap;
 };
 
+// Rounded corners of an animated window.
+struct gWindowCorners {
+	eRect window; // also what is off the screen
+	int radius = 0;
+	uint8_t edges = 0;
+};
+
 class gAnimationEffect {
 public:
 	virtual ~gAnimationEffect() = default;
@@ -43,6 +50,7 @@ public:
 	bool show = true;
 	int style = 0;
 	bool push = false;
+	gWindowCorners corners;
 	void compose(gEGLDC& dc, const gAnimationFrame& frame) const override;
 };
 
@@ -52,6 +60,7 @@ public:
 	eRect source;
 	bool show = true;
 	int style = 0;
+	gWindowCorners corners;
 	void compose(gEGLDC& dc, const gAnimationFrame& frame) const override;
 };
 
