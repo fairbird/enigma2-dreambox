@@ -16,6 +16,7 @@ Licensed under GPLv2.
 #include <lib/gdi/region.h>
 #include <lib/gdi/accel.h>
 #include <lib/gdi/drawing.h>
+#include <lib/gdi/smoothscale.h>
 #include <byteswap.h>
 #include <sys/time.h>
 
@@ -2451,6 +2452,30 @@ void gPixmap::blitRounded8BitScaled(const gPixmap &src, const eRect &pos, const 
 	}
 }
 
+/* Weighted pixels a smooth picture may take, about 10 ms: larger ones are drawn as they were. */
+#define SMOOTH_SCALE_LIMIT 1000000
+
+/* The part of a picture inside window when the whole of it covers pos, filtered. */
+static gPixmap* smoothScaled(const gUnmanagedSurface* src, const eRect& pos, const eRect& window, bool blend) {
+	if ((src->bpp != 8 && src->bpp != 32) || !src->data || window.empty()
+		|| eSmoothScaler::cost(src->x, src->y, pos.width(), pos.height(), window.width(), window.height()) > SMOOTH_SCALE_LIMIT)
+		return nullptr;
+	gPixmap* result = new gPixmap(window.size(), 32, gPixmap::accelNever);
+	uint32_t pal[256];
+	if (src->bpp == 8)
+		convert_palette(pal, src->clut);
+	eSmoothScaler::scale(src->x, src->y, [&](int y, uint32_t* line) {
+		const uint8_t* row = (const uint8_t*)src->data + y * src->stride;
+		if (src->bpp == 32)
+			memcpy(line, row, src->x * 4);
+		else
+			for (int x = 0; x < src->x; ++x)
+				line[x] = pal[row[x]];
+	}, blend, pos.width(), pos.height(), window.left() - pos.left(), window.top() - pos.top(), window.width(), window.height(),
+		(uint32_t*)result->surface->data, result->surface->stride);
+	return result;
+}
+
 void gPixmap::blit(const gPixmap& src, const eRect& _pos, const gRegion& clip, int cornerRadius, uint8_t edges, int flag) {
 	eRowBlender blender;
 	bool accel = (surface->data_phys && src.surface->data_phys);
@@ -2541,6 +2566,19 @@ void gPixmap::blit(const gPixmap& src, const eRect& _pos, const gRegion& clip, i
 
 	//	eDebug("[gPixmap] SCALE %x %x", scale_x, scale_y);
 
+	/* the filtered picture of a scaled one, made when it is first needed */
+	ePtr<gPixmap> smooth;
+	eRect smoothArea;
+	bool smoothTried = (flag & blitAlphaTest) || surface->bpp != 32;
+	auto smoothPicture = [&](const eRect& window) -> const gPixmap* {
+		if (!smoothTried) {
+			smoothTried = true;
+			smoothArea = window;
+			smooth = smoothScaled(src.surface, pos, window, flag & blitAlphaBlend);
+		}
+		return smooth;
+	};
+
 	bool cpu_prepared = false;
 	auto prepare_cpu_blit = [&]() {
 		if (cpu_prepared)
@@ -2590,7 +2628,10 @@ void gPixmap::blit(const gPixmap& src, const eRect& _pos, const gRegion& clip, i
 			e2egl_trace_gpixmap_op((flag & blitScale) ? "blit-rounded-scale-cpu" : "blit-rounded-cpu",
 				surface, area, 1, src.surface, flag, cornerRadius, edges);
 			e2egl_gpixmap_trace_scope trace_scope((flag & blitScale) ? "blit-rounded-scale-cpu" : "blit-rounded-cpu");
-			if (src.surface->bpp == 32) {
+			const gPixmap* picture = (flag & blitScale) ? smoothPicture(pos) : nullptr;
+			if (picture)
+				blitRounded32Bit(*picture, pos, clip.rects[i], cornerRadius, edges, flag);
+			else if (src.surface->bpp == 32) {
 				if (flag & blitScale)
 					blitRounded32BitScaled(src, pos, clip.rects[i], cornerRadius, edges, flag);
 				else
@@ -2694,6 +2735,11 @@ void gPixmap::blit(const gPixmap& src, const eRect& _pos, const gRegion& clip, i
 		if (flag & blitScale) {
 			e2egl_trace_gpixmap_op("blit-scale-cpu", surface, area, 1, src.surface, flag);
 			e2egl_gpixmap_trace_scope trace_scope("blit-scale-cpu");
+			const gPixmap* picture = smoothPicture(pos & clip.extends & eRect(ePoint(0, 0), size()));
+			if (picture) {
+				blit(*picture, smoothArea, gRegion(area), 0, 0, flag & blitAlphaBlend);
+				continue;
+			}
 			if ((surface->bpp == 32) && (src.surface->bpp == 8)) {
 				const uint8_t* srcptr = (uint8_t*)src.surface->data;
 				uint8_t* dstptr = (uint8_t*)surface->data; // !!
