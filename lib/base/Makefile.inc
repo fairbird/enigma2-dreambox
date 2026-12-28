@@ -27,6 +27,7 @@ base_libenigma_base_a_SOURCES = \
 	base/thread.cpp \
 	base/httpsstream.cpp \
 	base/httpstream.cpp \
+	base/httpstreambase.cpp \
 	base/wrappers.cpp \
 	base/esimpleconfig.cpp \
 	base/esettings.cpp
@@ -67,6 +68,7 @@ baseinclude_HEADERS = \
 	base/thread.h \
 	base/httpsstream.h \
 	base/httpstream.h \
+	base/httpstreambase.h \
 	base/wrappers.h \
 	base/esimpleconfig.h \
 	base/profile.h \
