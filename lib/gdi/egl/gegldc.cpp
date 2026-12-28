@@ -3342,7 +3342,7 @@ void gEGLDC::drawStripedWindowTexture(GLuint texture, const eRect& source, float
 		eRect strip_dest = strip_source;
 		const int offset = (int)((1.0f - local) * source.height() * 0.18f);
 		strip_dest.moveBy(0, (i & 1) ? offset : -offset);
-		drawCopiedFrameTexture(texture, strip_dest, strip_source, local, true, nullptr, corners);
+		drawCopiedFrameTexture(texture, strip_dest, strip_source, local, true, false, corners);
 	}
 }
 
@@ -3449,7 +3449,7 @@ void gEGLDC::drawAnimatedWindowTexture(GLuint texture, const eRect& source, floa
 
 	float alpha = visible_progress;
 	eRect dest = animatedWindowDestRect(source, visible_progress, show, animation, &alpha);
-	drawCopiedFrameTexture(texture, dest, source, alpha, true, nullptr, corners);
+	drawCopiedFrameTexture(texture, dest, source, alpha, true, false, corners);
 }
 
 void gEGLDC::deleteCompactTextures()
@@ -5974,7 +5974,7 @@ void gEGLDC::markSurfaceLost() {
 }
 
 void gEGLDC::setResolution(int xres, int yres, int bpp) {
-	if (runOnRenderThread([=]() { setResolution(xres, yres, bpp); }))
+	if (runOnRenderThread([this, xres, yres, bpp]() { setResolution(xres, yres, bpp); }))
 		return;
 
 	std::lock_guard<std::recursive_mutex> lock(m_egl_mutex);
