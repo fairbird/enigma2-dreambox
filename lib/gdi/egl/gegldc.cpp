@@ -5010,12 +5010,12 @@ void gEGLDC::executeFlush(const gOpcode* opcode, unsigned long long drawStartUs,
 
 void gEGLDC::presentLiveWindowUpdate() {
 	if (m_event_animation.compact && m_event_animation.show) {
-		if (!captureSceneTexture(m_compactNew, m_event_animation.source))
+		if (!captureCompactTexture(m_compactNew, m_event_animation.source))
 			finishEventAnimation(true);
 		else
 			m_event_animation.newFrame = m_compactNew;
 	}
-	presentEventUpdate();
+	renderEventFrame();
 }
 
 // Shows what a flush completed: a queued transition, the running event
@@ -5024,25 +5024,37 @@ void gEGLDC::presentFlush() {
 	// A window transition repaints the gesture's surface.
 	if (m_pending_window_animation.active && selectionDamageGesture())
 		finishEventAnimation(false);
-	if (runPendingWindowAnimation() || runPendingSelectionTransition())
-		return;
-	if (m_animation_deadline && m_event_animation.selection && m_event_animation.scene) {
-		// Present even an empty flush through the effect; a plain flip shows the final row.
-		m_event_animation.newFrame = m_scene_frame_texture;
-		m_selection.clearRepaint();
-		presentEventUpdate();
-	} else if (m_selection.repaintPending() && selectionDamageGesture()) {
-		foldSelectionRepaint();
-	} else if (m_vsync.period() && selectionDamageGesture()) {
-		// A deferred update may have left the bar erased; a plain flip would show that.
-		presentEventUpdate();
-	} else {
-		if (m_selection.repaintPending())
-			finishEventAnimation(false);
-		// Same invariant as flip(): a running animation owns m_last_frame_texture.
-		if (!m_animation_deadline && !m_frame_capture_hold && !m_preserved_swap && !sceneFramebufferActive())
-			capturePresentedFrame();
-		flip();
+
+	if (!runPendingWindowAnimation() && !runPendingSelectionTransition()) {
+		if (m_animation_deadline && m_event_animation.selection && m_event_animation.scene) {
+			// Present even an empty flush through the effect; a plain flip shows the final row.
+			m_event_animation.newFrame = m_scene_frame_texture;
+			m_selection.clearRepaint();
+			m_animation_deadline = e2eglNowUs();
+			renderEventFrame();
+		} else if (m_selection.repaintPending() && selectionDamageGesture()) {
+			// Fold the repainted part of the list into the after-frame.
+			GLuint* after = frameTextureSlot(m_event_animation.newFrame);
+			const eRect dirty = m_selection.dirty();
+			if (!dirty.empty() && (!after || !copyFrameRectToTexture(*after, dirty) || !selectionDamageGesture())) {
+				finishEventAnimation(false);
+				flip();
+			} else {
+				if (e2eglTraceGlEnabled() && !dirty.empty())
+					eDebug("[e2egl:listbox] capture reason=repaint rect=%d,%d %dx%d",
+						dirty.x(), dirty.y(), dirty.width(), dirty.height());
+				m_selection.clearRepaint();
+				m_animation_deadline = e2eglNowUs();
+				renderEventFrame();
+			}
+		} else {
+			if (m_selection.repaintPending())
+				finishEventAnimation(false);
+			// Same invariant as flip(): a running animation owns m_last_frame_texture.
+			if (!m_animation_deadline && !m_frame_capture_hold && !m_preserved_swap && !sceneFramebufferActive())
+				capturePresentedFrame();
+			flip();
+		}
 	}
 }
 
@@ -5050,15 +5062,19 @@ void gEGLDC::presentFlush() {
 void gEGLDC::foldSelectionRepaint() {
 	GLuint* after = frameTextureSlot(m_event_animation.newFrame);
 	const eRect dirty = m_selection.dirty();
+
 	if (!dirty.empty() && (!after || !copyFrameRectToTexture(*after, dirty) || !selectionDamageGesture())) {
 		finishEventAnimation(false);
 		flip();
 		return;
 	}
+
 	if (e2eglTraceGlEnabled() && !dirty.empty())
 		eDebug("[e2egl:listbox] capture reason=repaint rect=%d,%d %dx%d", dirty.x(), dirty.y(), dirty.width(), dirty.height());
+
 	m_selection.clearRepaint();
-	presentEventUpdate();
+	m_animation_deadline = e2eglNowUs();
+	renderEventFrame();
 }
 
 namespace {
