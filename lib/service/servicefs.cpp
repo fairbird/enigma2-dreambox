@@ -319,9 +319,12 @@ RESULT eServiceFS::getContent(std::list<eServiceReference> &list, bool sorted)
 
 	// Opening the directory may have just mounted the share.
 	const auto &mounts = MountTable::current(true);
-
 	ePtr<eServiceCenter> sc;
 	eServiceCenter::getPrivInstance(sc);
+
+	// CIFS shares mounted with mfsymlinks report links as regular files.
+	struct stat ds = {};
+	const bool trustFiles = ::fstat(dirfd(d), &ds) == 0 && !mounts.hasEmulatedLinks(ds.st_dev);
 
 	while (dirent *e=readdir(d))
 	{
