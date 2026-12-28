@@ -53,6 +53,7 @@ class ChoiceBoxNew(Screen):
 			self.configOrder = None
 		self.choiceList = []
 		self.buttonMap = {}
+		self["description"] = Label()
 		actionMethods = {
 			"red": self.keyRed,
 			"green": self.keyGreen,
