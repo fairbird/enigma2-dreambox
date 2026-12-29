@@ -11,7 +11,7 @@ import NavigationInstance
 from enigma import BT_KEEP_ASPECT_RATIO, BT_SCALE, BT_ALIGN_CENTER, RT_HALIGN_LEFT, RT_HALIGN_RIGHT, RT_VALIGN_CENTER, eListbox, eListboxPythonMultiContent, eServiceCenter, eServiceFactoryFS, eServiceReference, eSize, eTimer, gFont, iServiceInformation
 
 from Components.GUIComponent import GUIComponent
-from Components.Language import alphabeticSortKey
+from Components.Language import international
 from skin import fonts, parameters
 from Components.SkinIcon import SkinIcon, loadSkinIcon
 from Tools.FuzzyDate import FuzzyTime
@@ -815,7 +815,7 @@ class MovieList(GUIComponent):
 		# x = ref,info,begin,...
 		ref = x[0]
 		name = x[1] and x[1].getName(ref)
-		name = alphabeticSortKey(name)
+		name = international.alphabeticSortKey(name)
 		if ref.flags & eServiceReference.mustDescent:
 			return (0, name, -x[2])
 		return (1, name, -x[2])
@@ -833,7 +833,7 @@ class MovieList(GUIComponent):
 			name = p[1]
 		# print(f"Sorting for -{name}-")
 
-		return (1, alphabeticSortKey(name), -x[2])
+		return (1, international.alphabeticSortKey(name), -x[2])
 
 	def buildBeginTimeSortKey(self, x):
 		ref = x[0]
