@@ -12,6 +12,7 @@ from Tools.Directories import fileReadLine, fileWriteLine
 
 MODULE_NAME = __name__.split(".")[-1]
 AMLOGIC = BoxInfo.getItem("AmlogicFamily")
+AMLOGIC_SM1 = BoxInfo.getItem("AmlogicSM1")
 MACHINEBUILD = BoxInfo.getItem("machinebuild")
 DREAM_GTMEDIA = BoxInfo.getItem("DreamOneTwo")
 
