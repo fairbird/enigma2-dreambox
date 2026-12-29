@@ -94,6 +94,9 @@ class pServiceEvent:
 	def getParentalData(self):
 		return None
 
+	def getParentalDataList(self):
+		return []
+
 	def getRunningStatus(self):
 		return 0
 
@@ -134,6 +137,7 @@ class pServiceEvent:
 class EventInfo(PerServiceBase, Source):
 	NOW = 0
 	NEXT = 1
+	ALL_CRIDS = 0x7FFFFFFE  # The mask for getCridData() that selects every type.
 
 	def __init__(self, navcore, now_or_next):
 		Source.__init__(self)
@@ -151,11 +155,15 @@ class EventInfo(PerServiceBase, Source):
 			}, with_event=True)
 		self.now_or_next = now_or_next
 		self.epgQuery = eEPGCache.getInstance().lookupEventTime
+		self.pushedEvent = False  # What the receivers were last given of the event, False when that is not known.
+		self.fetchedEvent = None  # Holds the event while it is passed on, so that the receivers do not look it up again.
 		self.refreshTimer = eTimer()
 		self.refreshTimer.callback.append(self.gotEventPoll)
 
 	@cached
 	def getEvent(self):
+		if self.fetchedEvent:
+			return self.fetchedEvent[0]
 		isPtr = not isinstance(self.__service, eServiceReference)
 		service = self.navcore.getCurrentService() if isPtr else self.__service
 		if isPtr:
@@ -178,21 +186,39 @@ class EventInfo(PerServiceBase, Source):
 
 	event = property(getEvent)
 
+	def getEventKey(self, event):  # Everything of the event that a converter can show.
+		try:
+			return event and (event.getEventId(), event.getBeginTime(), event.getDuration(), event.getEventName(), event.getShortDescription(), event.getExtendedDescription(), event.getExtraEventData(), event.getEPGSource(), event.getRunningStatus(), event.getPdcPil(), event.getParentalDataList(), event.getGenreDataList(), event.getCridData(self.ALL_CRIDS))
+		except AttributeError:
+			return False
+
 	def gotEventPoll(self):
 		self.gotEvent(iPlayableService.evUpdatedEventInfo)
 
 	def gotEvent(self, what):
-		self.__meta = {}
 		if what == iPlayableService.evEnd and not self.__service:
+			self.__meta = {}
 			self.refresh = False
+			self.pushedEvent = None
 			self.changed((self.CHANGED_CLEAR,))
 		else:
 			self.__service = None
+			event = self.getEvent()
+			key = self.getEventKey(event)
+			if what == iPlayableService.evUpdatedInfo and key is not False and key == self.pushedEvent:
+				return  # The service information changed, the event did not.
+			self.pushedEvent = key
+			self.__meta = {}
 			self.refresh = True
-			self.changed((self.CHANGED_ALL,))
+			self.fetchedEvent = (event,)
+			try:
+				self.changed((self.CHANGED_ALL,))
+			finally:
+				self.fetchedEvent = None
 
 	def updateSource(self, ref):
 		self.__meta = {}
+		self.pushedEvent = False
 		if not ref:
 			self.__service = None
 			self.refresh = False

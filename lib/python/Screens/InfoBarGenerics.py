@@ -464,8 +464,8 @@ class InfoBarShowHide(InfoBarScreenSaver):
 
 		self.__event_tracker = ServiceEventTracker(screen=self, eventmap={
 			iPlayableService.evStart: self.serviceStarted,
-			iPlayableService.evUpdatedEventInfo: self.updateEPGDescription,
-			iPlayableService.evUpdateTags: self.updateEPGDescription
+			iPlayableService.evUpdatedEventInfo: self.eventChanged,
+			iPlayableService.evUpdateTags: self.eventChanged
 		})
 
 		InfoBarScreenSaver.__init__(self)
@@ -543,6 +543,10 @@ class InfoBarShowHide(InfoBarScreenSaver):
 
 		self.onLayoutFinish.append(self.__layoutFinished)
 		self.onExecBegin.append(self.__onExecBegin)
+
+	def eventChanged(self):
+		if self.shown and self.alreadyShown:  # A hidden screen fetches the event when it is shown.
+			self.updateEPGDescription()
 
 	def __onExecBegin(self):
 		self.showHideVBI()
