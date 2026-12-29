@@ -32,7 +32,7 @@
 
 from glob import glob
 from os import listdir, mkdir, rmdir, unlink
-from os.path import exists, , join, realpath
+from os.path import exists, join, realpath
 from string import ascii_letters, digits
 from shutil import which
 
