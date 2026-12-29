@@ -538,6 +538,7 @@ class SchedulerEntry(TimerEntry):
 		self.netip = False
 		self.ipadress = "0.0.0.0"
 		self.log_entries = []
+		self.failed = False
 		self.timerId = str(uuid4())
 		self.resetState()
 		self.messageBoxAnswerPending = False
