@@ -174,16 +174,16 @@ class WizardInstallOpkgUpdater(Screen):
 		self.opkg = OpkgComponent()
 		self.opkg.addCallback(self.opkgCallback)
 
-		if self.index == InstallWizard.STATE_CHOISE_CHANNELLIST:
+		if self.index == WizardInstall.STATE_CHOISE_CHANNELLIST:
 			self.opkg.startCmd(cmd, {'package': 'enigma2-plugin-settings-*'})
 		else:
 			self.opkg.startCmd(cmd, pkg)
 
 	def opkgCallback(self, event, param):
 		if event == OpkgComponent.EVENT_DONE:
-			if self.index == InstallWizard.STATE_UPDATE:
+			if self.index == WizardInstall.STATE_UPDATE:
 				config.misc.installwizard.opkgloaded.value = True
-			elif self.index == InstallWizard.STATE_CHOISE_CHANNELLIST:
+			elif self.index == WizardInstall.STATE_CHOISE_CHANNELLIST:
 				if self.state == 0:
 					self.opkg.startCmd(OpkgComponent.CMD_INSTALL, self.pkg)
 					self.state = 1
