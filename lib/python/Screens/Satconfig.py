@@ -137,7 +137,7 @@ class NimSetup(Setup, ServiceStopScreen):
 			self.multiType = (_("Tuner type"), self.nimConfig.multiType, inputDescription or _("This is a multitype tuner. Available options depend on the hardware."))
 			self.list.append(self.multiType)
 			if inputDescription:
-				self.list.append(getConfigListEntry(_("Shared SAT and C/T inputs") if self.nim.sharedSatInput >= 0 else _("2 tuners: 2 SAT sockets, 1 C/T socket")))
+				self.list.append((_("Shared SAT and C/T inputs") if self.nim.sharedSatInput >= 0 else _("2 tuners: 2 SAT sockets, 1 C/T socket"), ConfigNothing()))
 			if self.nimConfig.multiType.value == "nothing":
 				self.nimConfig.configMode.value = "nothing"
 			elif self.nim.isCompatible("DVB-S"):
