@@ -3390,7 +3390,7 @@ void gEGLDC::drawStripedWindowTexture(GLuint texture, const eRect& source, float
 		eRect strip_dest = strip_source;
 		const int offset = (int)((1.0f - local) * source.height() * 0.18f);
 		strip_dest.moveBy(0, (i & 1) ? offset : -offset);
-		drawCopiedFrameTexture(texture, strip_dest, strip_source, local, true, false, nullptr, corners);
+		drawCopiedFrameTexture(texture, strip_dest, strip_source, local, true, false, nullptr, nullptr, corners);
 	}
 }
 
@@ -3497,7 +3497,7 @@ void gEGLDC::drawAnimatedWindowTexture(GLuint texture, const eRect& source, floa
 
 	float alpha = visible_progress;
 	eRect dest = animatedWindowDestRect(source, visible_progress, show, animation, &alpha);
-	drawCopiedFrameTexture(texture, dest, source, alpha, true, false, nullptr, corners);
+	drawCopiedFrameTexture(texture, dest, source, alpha, true, false, nullptr, nullptr, corners);
 }
 
 void gEGLDC::deleteCompactTextures()
