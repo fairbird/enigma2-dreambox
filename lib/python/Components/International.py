@@ -874,7 +874,6 @@ class International:
 		language = self.getLanguage(item)
 		return self.LANGUAGE_DATA[language][self.LANG_ENCODING] if language in self.LANGUAGE_DATA else "ISO-8859-15"
 
-
 	def alphabeticSortKey(self, name):  # Sort key for names in the alphabet of the active locale (LC_COLLATE), ignoring case.
 		sortKey = name.lower() if name else ""
 		try:
