@@ -268,11 +268,8 @@ class Menu(Screen, ProtectedScreen):
 		title = parentMenu.get("title", "") or None
 		if title is None:
 			title = _(parentMenu.get("text", ""))
-		if E2DarkOS():
-			self["title"] = StaticText(title)
-		else:
-			title = title and (dgettext(self.pluginLanguageDomain, title) if self.pluginLanguageDomain else _(title))
 		self.setTitle(title)
+		self["title"] = StaticText(title)  # Many skins show the headline with this source instead of "Title".
 		self.number = 0
 		self.nextNumberTimer = eTimer()
 		self.nextNumberTimer.callback.append(self.okbuttonClick)
