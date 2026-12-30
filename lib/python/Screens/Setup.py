@@ -92,7 +92,7 @@ class Setup(ConfigListScreen, Screen, ProtectedScreen, HelpableScreen):
 				currentItem = self["config"].getCurrent()
 				self["config"].list = self.list
 				if config.usage.sort_settings.value:
-					self["config"].list.sort(key=lambda x: x[0])
+					self["config"].list.sort(key=lambda x: x[0][0] if isinstance(x[0], tuple) else x[0])
 				self.moveToItem(currentItem)
 
 	def addItems(self, parentNode, including=True, indent=""):
