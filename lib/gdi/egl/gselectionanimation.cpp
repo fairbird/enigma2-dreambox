@@ -259,14 +259,14 @@ void gSelectionAnimation::compose(gEGLDC& dc, const gAnimationFrame& frame) cons
 			return;
 		if (!contentOnly) {
 			if (rounded)
-				dc.drawCopiedFrameTexture(texture, area, area, 1.0f, false, &clip);
+				dc.drawCopiedFrameTexture(texture, area, area, 1.0f, false, false, &clip);
 			else
 				dc.copyFrameArea(texture, area);
 			return;
 		}
 		const auto copyContent = [&](const gRegion& part) {
 			for (const eRect& rect : part.rects)
-				dc.drawCopiedFrameTexture(texture, rect, rect, 1.0f, false, &clip, &fill);
+				dc.drawCopiedFrameTexture(texture, rect, rect, 1.0f, false, false, &clip, &fill);
 		};
 		// Below each window in front the gradient looks different.
 		gRegion rest(area);
