@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 from codecs import getincrementaldecoder
 from errno import EEXIST
 from grp import getgrgid
@@ -19,8 +18,8 @@ from enigma import eConsoleAppContainer, ePicLoad, ePoint, eServiceReference, eS
 from Components.ActionMap import ActionMap, HelpableActionMap, HelpableNumberActionMap
 from Components.ChoiceList import ChoiceEntryComponent, ChoiceList
 from Components.config import config
-from Components.DateTimes import dateTimes
 from Components.Console import Console as console
+from Components.DateTimes import dateTimes
 from Components.FileList import AUDIO_EXTENSIONS, DVD_EXTENSIONS, EXTENSIONS, FILE_IS_DIR, FILE_PATH, FileList, IMAGE_EXTENSIONS, MOVIE_EXTENSIONS, RECORDING_EXTENSIONS
 from Components.Harddisk import harddiskmanager
 from Components.Label import Label
@@ -593,6 +592,7 @@ class FileCommander(Screen, NumericalTextInput, StatInfo):
 				try:
 					chmod(path, answer)
 				except OSError as err:
+					# TRANSLATORS: The first placeholder is the system error number and the last one the system error text.
 					self.session.open(MessageBox, _("Error %d: Unable to set access mode on '%s'!  (%s)") % (err.errno, path, err.strerror), MessageBox.TYPE_ERROR, windowTitle=self.baseTitle)
 				self.sourceColumn.refresh()
 
@@ -940,6 +940,7 @@ class FileCommander(Screen, NumericalTextInput, StatInfo):
 					try:
 						mkdir(newDirectory)
 					except OSError as err:
+						# TRANSLATORS: The first placeholder is the system error number and the last one the system error text.
 						self.session.open(MessageBox, _("Error %d: Unable to create directory '%s'!  (%s)") % (err.errno, newDirectory, err.strerror), MessageBox.TYPE_ERROR, windowTitle=self.baseTitle)
 					self.sourceColumn.refresh(newDirectory)
 
@@ -953,6 +954,7 @@ class FileCommander(Screen, NumericalTextInput, StatInfo):
 				try:
 					symlink(path, newPath)
 				except OSError as err:
+					# TRANSLATORS: The first placeholder is the system error number and the last one the system error text.
 					self.session.open(MessageBox, _("Error %d: Unable to link '%s' as '%s'!  (%s)") % (err.errno, path, newPath, err.strerror), MessageBox.TYPE_ERROR, windowTitle=self.baseTitle)
 				else:
 					if isdir(path):
@@ -1274,16 +1276,7 @@ class FileCommander(Screen, NumericalTextInput, StatInfo):
 					if "PAR" in answer:
 						cmdline = f"{cmdline} '{parameter}'"
 				elif answer == "VIEW":
-					try:
-						yfile = stat(path)
-					except OSError as err:
-						self.session.open(MessageBox, f"{path}: {err.strerror}", MessageBox.TYPE_ERROR, windowTitle=self.baseTitle)
-						return
-					if path:
-						if yfile.st_size < MAX_EDIT_SIZE:
-							self.session.open(FileCommanderTextEditor, path)
-						else:
-							self.session.open(FileCommanderFileViewer, path, isText=self.isFileText(path), initialView="T")
+					self.keyViewEdit(path, allowPreview=True)
 				if answer != "VIEW":
 					if answer.endswith("_BG"):
 						global taskSTDOut, taskSTDErr
@@ -1372,6 +1365,7 @@ class FileCommander(Screen, NumericalTextInput, StatInfo):
 							magicType = None
 							print(f"[FileCommander] Error: Unable to identify file via magic fingerprint!  ({err})")
 						except OSError as err:
+							# TRANSLATORS: The first placeholder is the system error number and the last one the system error text.
 							self.session.open(MessageBox, _("Error %d: File '%s' cannot be opened!  (%s)") % (err.errno, basename(path), err.strerror), MessageBox.TYPE_ERROR, windowTitle=self.baseTitle)
 							return
 						except Exception as err:
@@ -1426,9 +1420,10 @@ class FileCommander(Screen, NumericalTextInput, StatInfo):
 					elif fileType in IMAGE_EXTENSIONS:
 						self.session.openWithCallback(imageCallback, FileCommanderPictureViewer, self.sourceColumn.getFileList(), self.sourceColumn.getCurrentIndex(), self.sourceColumn.getCurrentDirectory(), basename(path))  # DEBUG: path is not needed!
 					elif fileType in (".sh", ".py", ".pyc"):
+						viewLabel = _("Display file as hexadecimal") if fileType == ".pyc" else _("View or edit this %s script") % (_("shell") if fileType == ".sh" else _("Python"))
 						choiceList = [
 							(_("Cancel"), ""),
-							(_("View or edit this %s script") % (_("shell") if path.endswith(".sh") else _("Python")), "VIEW"),
+							(viewLabel, "VIEW"),
 							(_("Run script"), "YES"),
 							(_("Run script in background"), "YES_BG")
 						]
@@ -1484,6 +1479,7 @@ class FileCommander(Screen, NumericalTextInput, StatInfo):
 					try:
 						rename(file, join(directory, f"{newName}{file[baseLen:]}"))
 					except OSError as err:
+						# TRANSLATORS: The first placeholder is the system error number and the last one the system error text.
 						self.session.open(MessageBox, _("Error %d: Unable to rename related file '%s' to '%s'!  (%s)") % (err.errno, path, newName, err.strerror), MessageBox.TYPE_ERROR, windowTitle=windowTitle)
 				self.sourceColumn.refresh(join(directory, f"{newName}{relatedFiles[2][baseLen:]}"))
 
@@ -1493,6 +1489,7 @@ class FileCommander(Screen, NumericalTextInput, StatInfo):
 				try:
 					rename(normpath(path), newPath)
 				except OSError as err:
+					# TRANSLATORS: The first placeholder is the system error number and the last one the system error text.
 					self.session.open(MessageBox, _("Error %d: Unable to rename directory/file '%s' to '%s'!  (%s)") % (err.errno, path, newName, err.strerror), MessageBox.TYPE_ERROR, windowTitle=windowTitle)
 				if isdir(newPath):
 					newPath = join(newPath, "")
@@ -1614,23 +1611,35 @@ class FileCommander(Screen, NumericalTextInput, StatInfo):
 	def keyToggleAll(self):
 		self.sourceColumn.toggleAllSelections()
 
-	def keyViewEdit(self, path=None):
+	def keyViewEdit(self, path=None, allowPreview=False):
+		def editCallback():
+			try:
+				changed = stat(path).st_mtime != fileInfo.st_mtime
+			except OSError:
+				changed = True
+			if changed:
+				self.sourceColumn.refresh()
+
 		if path is None:
 			path = self.sourceColumn.getPath()
-		if self.checkStillExists(path):
-			if self.isFileText(path):
-				if stat(path).st_size < MAX_EDIT_SIZE:
-					modTime = stat(path).st_mtime
-					self.session.open(FileCommanderTextEditor, path)
-					if modTime != stat(path).st_mtime:
-						self.sourceColumn.refresh()
-				else:
-					self.fileTooBig()
+		if not path or not self.checkStillExists(path):
+			return
+		try:
+			fileInfo = stat(path)
+		except OSError as err:
+			self.session.open(MessageBox, f"{path}: {err.strerror}", MessageBox.TYPE_ERROR, windowTitle=self.baseTitle)
+			return
+		if fileInfo.st_size >= MAX_EDIT_SIZE and not allowPreview:
+			self.fileTooBig()
+		elif self.isFileText(path):
+			if fileInfo.st_size < MAX_EDIT_SIZE:
+				self.session.openWithCallback(editCallback, FileCommanderTextEditor, path)
 			else:
-				if stat(path).st_size < MAX_HEXVIEW_SIZE:
-					self.session.open(FileCommanderFileViewer, path, isText=False, initialView="H")
-				else:
-					self.fileTooBig()
+				self.session.open(FileCommanderFileViewer, path, isText=True, initialView="T")
+		elif fileInfo.st_size < MAX_HEXVIEW_SIZE:
+			self.session.open(FileCommanderFileViewer, path, isText=False, initialView="H")
+		else:
+			self.fileTooBig()
 
 	def shortcutAction(self, program):
 		def shortcutInstallCallback(answer):
@@ -1716,11 +1725,12 @@ class FileCommander(Screen, NumericalTextInput, StatInfo):
 		self.session.open(MessageBox, _("This function is not available as processing of large files may take too long to run on this hardware."), MessageBox.TYPE_WARNING, timeout=5, close_on_any_key=True, windowTitle=self.baseTitle)
 
 	def isFileText(self, path):
-		text = True
+		if splitext(path)[1].lower() == ".pyc":
+			return False
 		try:
-			with open(path, encoding="UTF-8", errors="strict") as fd:
-				fd.read(BLOCK_CHUNK_SIZE)
-		except Exception:
+			with open(path, encoding="UTF-8") as fd:
+				text = "\0" not in fd.read(BLOCK_CHUNK_SIZE)
+		except (OSError, UnicodeDecodeError):
 			text = False
 		return text
 
@@ -2011,6 +2021,7 @@ class FileCommanderArchiveExtract(FileCommanderArchiveBase):
 					mkdir(target)
 				except OSError as err:
 					if err.errno != EEXIST:
+						# TRANSLATORS: The first placeholder is the system error number and the last one the system error text.
 						self["data"].setText(_("Error %d: Unable to create package directory '%s'!  (%s)") % (err.errno, target, err.strerror))
 						print("[FileCommander] Error %d: Unable to create package directory '%s'!  (%s)" % (err.errno, target, err.strerror))
 						return
@@ -2202,6 +2213,7 @@ class FileCommanderFileViewer(Screen):
 						count += 1
 					data.append(f"{position:06X}: {hexChars}  -  {textChars}")
 		except OSError as err:
+			# TRANSLATORS: The first placeholder is the system error number and the last one the system error text.
 			data = [_("Error %d: Unable to read '%s'!  (%s)") % (err.errno, self.path, err.strerror)]
 		self["data"].setText("\n".join(data))
 
@@ -2228,18 +2240,27 @@ class FileCommanderFileViewer(Screen):
 						count += 1
 					data.append(f"{position:08o}: {octChars}  -  {textChars}")
 		except OSError as err:
+			# TRANSLATORS: The first placeholder is the system error number and the last one the system error text.
 			data = [_("Error %d: Unable to read '%s'!  (%s)") % (err.errno, self.path, err.strerror)]
 		self["data"].setText("\n".join(data))
 
 	def keyText(self):
-		data = []
 		try:
-			with open(self.path) as fd:
-				data = fd.read(MAX_EDIT_SIZE).splitlines()
+			with open(self.path, encoding="UTF-8") as fd:
+				text = fd.read(MAX_EDIT_SIZE)
+			size = getsize(self.path)
+		except UnicodeDecodeError:
+			text = None
 		except OSError as err:
-			data = [_("Error %d: Unable to read '%s'!  (%s)") % (err.errno, self.path, err.strerror)]
-		self["data"].setText("\n".join(data))
-		if stat(self.path).st_size < MAX_HEXVIEW_SIZE:
+			# TRANSLATORS: The first placeholder is the system error number and the last one the system error text.
+			self["data"].setText(_("Error %d: Unable to read '%s'!  (%s)") % (err.errno, self.path, err.strerror))
+			return
+		if text is None or "\0" in text:
+			self.isText = False
+			self.keyHex()
+			return
+		self["data"].setText("\n".join(text.splitlines()))
+		if size < MAX_HEXVIEW_SIZE:
 			self["key_green"].setText(_("Hexadecimal"))
 			self["key_yellow"].setText(_("Octal"))
 			self["key_blue"].setText("")
@@ -2537,6 +2558,7 @@ class FileCommanderInformation(FileCommanderData, StatInfo):
 				try:
 					link = readlink(self.path)
 				except OSError as err:
+					# TRANSLATORS: %d is the system error number and %s the system error text.
 					link = _("Error %d: %s") % (err.errno, err.strerror)
 				info.append(f"{_("Link target")}:|{link}")
 			info.append(f"{_("Owner")}:|{self.username(status.st_uid)} ({status.st_uid})")
@@ -2562,6 +2584,7 @@ class FileCommanderInformation(FileCommanderData, StatInfo):
 			self["data"].setText("\n".join(info))
 			self["navigationActions"].setEnabled(self["data"].isNavigationNeeded())
 		except OSError as err:
+			# TRANSLATORS: The first placeholder is the system error number and the last one the system error text.
 			self.session.open(MessageBox, _("Error %s: Unable to get information for '%s'!  (%s)") % (err.errno, self.path, err.strerror), MessageBox.TYPE_ERROR, windowTitle=data["Title"])
 			self.close()
 
@@ -2689,7 +2712,16 @@ class FileCommanderTextEditor(Screen):
 
 	def layoutFinished(self):
 		self["data"].enableAutoNavigation(False)  # Override listbox navigation.
-		self.data = fileReadLines(self.path, default=[], source=MODULE_NAME)
+		# The initial text check only examines the first block. Never edit a lossy copy.
+		try:
+			lines = fileReadLines(self.path, source=MODULE_NAME)
+		except UnicodeDecodeError:
+			lines = None
+		if lines is None or any("\0" in x for x in lines):
+			Toast.instance.showToast(_("Cannot open '%s' as UTF-8 text.") % basename(self.path), Toast.TYPE_ERROR, 10)
+			self.close()
+			return
+		self.data = lines
 		self["data"].setList(self.data)
 		self["data"].onSelectionChanged.append(self.updateStatus)
 		self.updateStatus()
