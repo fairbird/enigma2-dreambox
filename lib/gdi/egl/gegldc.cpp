@@ -3357,6 +3357,7 @@ void gEGLDC::drawCopiedFrameTexture(GLuint texture, const eRect& dest, const eRe
 		glDisable(GL_BLEND);
 	}
 
+	if (!clip || !m_texture_shader.drawClippedCopy(dest, texture, u0, v0, u1, v1, *clip, fill))
 		drawWindowTexture(texture, dest, source, clampFloat(alpha, 0.0f, 1.0f), corners, u0, v0, u1, v1);
 	++m_frame_stats.frame_copy_draws;
 	m_frame_stats.frame_copy_pixels += rectPixels(dest);
@@ -3367,7 +3368,6 @@ void gEGLDC::drawWindowTexture(GLuint texture, const eRect& dest, const eRect& s
 	const float scale_x = (float)source.width() / dest.width();
 	const float scale_y = (float)source.height() / dest.height();
 	const eRect& window = corners.window;
-	if (!clip || !m_texture_shader.drawClippedCopy(dest, texture, u0, v0, u1, v1, *clip, fill))
 	m_texture_shader.drawTexture(dest.x(), dest.y(), dest.width(), dest.height(), texture, alpha, corners.radius, corners.edges, u0, v0, u1, v1, gTextureShader::alphaTestOff, false,
 		dest.x() + (window.x() - source.x()) / scale_x, dest.y() + (window.y() - source.y()) / scale_y, window.width(), window.height(), false, 0, 1.0f, false, false, scale_x, scale_y);
 }
