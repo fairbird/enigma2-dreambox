@@ -80,9 +80,9 @@ class OSCamGlobals():
 		return webifok, api, url, signstatus, result
 
 	if exists("/tmp/.ncam/ncam.version"):
-		TAG="ncam"
+		TAG = "ncam"
 	else:
-		TAG="oscam"
+		TAG = "oscam"
 
 	def parseWebIFJSON(self, result, tag=TAG):
 		if not result:
