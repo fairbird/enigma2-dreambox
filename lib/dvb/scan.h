@@ -7,6 +7,9 @@
 #include <dvbsi++/program_association_section.h>
 #include <dvbsi++/program_map_section.h>
 
+#include <set>
+#include <vector>
+#include <lib/base/ebase.h>
 #include <lib/dvb/idemux.h>
 #include <lib/dvb/esection.h>
 #include <lib/dvb/db.h>
@@ -31,16 +34,16 @@ struct service
 	CAID_LIST caids;
 };
 
+class eDVBT2MIDetector;
+
 class eDVBScan: public sigc::trackable, public iObject
 {
 	DECLARE_REF(eDVBScan);
-		/* chid helper functions: */
+public:
+	static int isValidONIDTSID(int orbital_position, eOriginalNetworkID onid, eTransportStreamID tsid);
+	static eDVBNamespace buildNamespace(eOriginalNetworkID onid, eTransportStreamID tsid, unsigned long hash);
 
-		/* heuristically determine if onid/tsid is valid */
-	int isValidONIDTSID(int orbital_position, eOriginalNetworkID onid, eTransportStreamID tsid);
-		/* build dvb namespace */
-	eDVBNamespace buildNamespace(eOriginalNetworkID onid, eTransportStreamID tsid, unsigned long hash);
-
+private:
 		/* scan resources */
 	eUsePtr<iDVBChannel> m_channel;
 	ePtr<iDVBDemux> m_demux;
@@ -98,6 +101,30 @@ class eDVBScan: public sigc::trackable, public iObject
 	int sameChannel(iDVBFrontendParameters *ch1, iDVBFrontendParameters *ch2, bool exact, int offset) const;
 
 	void channelDone();
+	eDVBNamespace streamNamespace(eDVBNamespace dvbnamespace, eTransportStreamID tsid, eOriginalNetworkID onid);
+
+	/* T2-MI/TS-in-PID detection on the outer satellite transport stream. */
+	eDVBT2MIDetector *m_t2mi_detector;
+	bool m_t2mi_probing;
+	bool m_t2mi_carrier;
+	std::set<int> m_t2mi_candidates, m_t2mi_av_candidates;
+	std::vector<std::pair<int, int> > m_t2mi_found;
+	bool startT2MIDetection();
+	void t2miDetected();
+	void addT2MIChannels();
+
+	/* Inner services may inherit CA information from the outer transport. */
+	std::map<unsigned short, int> m_stream_pids;
+	std::set<unsigned short> m_stream_scrambled;
+	CAID_LIST m_stream_caids;
+	bool m_checking_scrambled;
+	bool startScrambledCheck();
+	void addStreamCAIDs();
+
+	/* Wait until enough bytes from the new inner stream reached its demux. */
+	ePtr<eTimer> m_flush_timer;
+	int m_flush_ticks;
+	void flushCheck();
 
 	sigc::signal<void(int)> m_event;
 	RESULT processSDT(eDVBNamespace dvbnamespace, const ServiceDescriptionSection &sdt);
