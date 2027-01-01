@@ -268,8 +268,13 @@ static bool subtitle_segment_complete(const uint8_t* segment, size_t available) 
 
 // The segment parser reads ahead of what it has checked, a map table of 16 bytes at most. Zeros behind the data stop it, they end every pixel code string.
 static std::vector<uint8_t> subtitle_padded(const uint8_t* data, size_t len) {
-	std::vector<uint8_t> padded(len + 32);
-	memcpy(padded.data(), data, len);
+	std::vector<uint8_t> padded;
+	if (len > padded.max_size() - 32)
+		{ return padded; }
+
+	padded.resize(len + 32);
+	if (len)
+		{ memcpy(padded.data(), data, len); }
 	return padded;
 }
 
@@ -842,6 +847,8 @@ void eDVBSubtitleParser::processBuffer(uint8_t *data, size_t len, pts_t pts)
 	if (len < 2)
 		return;
 	std::vector<uint8_t> padded = subtitle_padded(data, len);
+	if (padded.empty())
+		{ return; }
 	data = padded.data();
 	m_show_time = pts;
 
