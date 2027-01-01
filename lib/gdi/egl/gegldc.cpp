@@ -5327,7 +5327,8 @@ void gEGLDC::drawOpcode(const gOpcode* opcode) {
 			area.moveBy(m_current_offset);
 			m_draw_clip.intersect(m_current_clip, area);
 			flushTextBatchIfOverlaps(m_draw_clip, textFlushFill);
-			drawRegion(m_draw_clip, m_foreground_color_rgb);
+			const bool blend = colorAlpha(m_foreground_color_rgb) < 1.0f;
+			drawRegion(m_draw_clip, m_foreground_color_rgb, blend);
 			delete opcode->parm.fill;
 			break;
 		}
